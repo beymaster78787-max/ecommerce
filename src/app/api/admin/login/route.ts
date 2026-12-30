@@ -1,7 +1,9 @@
+import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 import {
   ADMIN_COOKIE_NAME,
   createSessionToken,
+  revokeSessionToken,
   verifyAdminCredentials,
 } from '@/lib/auth';
 import {
@@ -12,6 +14,9 @@ import {
 } from '@/lib/security';
 
 const MAX_LOGIN_ATTEMPTS = 5;
+// The IP address can be faked, so failed sign-ins are also capped across all addresses.
+const MAX_TOTAL_LOGIN_ATTEMPTS = 50;
+const TOTAL_RATE_KEY = 'admin_login:all';
 const LOGIN_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
 
 export async function POST(request: Request) {
@@ -21,7 +26,10 @@ export async function POST(request: Request) {
 
   const ip = getClientIp(request);
   const rateKey = `admin_login:${ip}`;
-  const limit = checkRateLimit(rateKey, MAX_LOGIN_ATTEMPTS, LOGIN_WINDOW_MS);
+  const ipLimit = checkRateLimit(rateKey, MAX_LOGIN_ATTEMPTS, LOGIN_WINDOW_MS);
+  const limit = ipLimit.allowed
+    ? checkRateLimit(TOTAL_RATE_KEY, MAX_TOTAL_LOGIN_ATTEMPTS, LOGIN_WINDOW_MS)
+    : ipLimit;
   if (!limit.allowed) {
     return NextResponse.json(
       {
@@ -51,6 +59,7 @@ export async function POST(request: Request) {
     }
 
     clearRateLimit(rateKey);
+    clearRateLimit(TOTAL_RATE_KEY);
     const token = createSessionToken(email);
     const res = NextResponse.json({ ok: true, email });
     res.cookies.set(ADMIN_COOKIE_NAME, token, {
@@ -70,6 +79,7 @@ export async function DELETE(request: Request) {
   if (!verifySameOrigin(request)) {
     return NextResponse.json({ error: 'Forbidden cross-origin request.' }, { status: 403 });
   }
+  revokeSessionToken((await cookies()).get(ADMIN_COOKIE_NAME)?.value);
   const res = NextResponse.json({ ok: true });
   res.cookies.set(ADMIN_COOKIE_NAME, '', {
     httpOnly: true,

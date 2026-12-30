@@ -167,7 +167,7 @@ export const INITIAL_DATABASE: KalaDatabase = {
       contact: {
         eyebrow: 'Contact',
         title: 'Get in Touch',
-        lead: 'Configure your studio email, WhatsApp number, and address anytime from /admin.',
+        lead: 'Questions about sizing, an order, or an exchange? Send us a message below and our studio team will help.',
         hours: 'Monday – Saturday · 10:00 AM – 6:30 PM IST',
         appointmentNote: '',
       },

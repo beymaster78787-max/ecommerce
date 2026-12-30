@@ -20,7 +20,7 @@ export default async function OurStoryPage() {
       <main className="flex-1">
         <section className="mx-auto max-w-5xl px-4 py-16 sm:px-6 lg:px-10">
           {page.eyebrow && (
-            <p className="text-[11px] uppercase tracking-[0.2em] text-[#8C4A32]">{page.eyebrow}</p>
+            <p className="text-[12px] uppercase tracking-[0.2em] text-[#8C4A32]">{page.eyebrow}</p>
           )}
           <h1 className="mt-3 max-w-2xl font-editorial text-4xl font-normal leading-[1.15] text-[#1F1D1B] sm:text-5xl">
             {page.title || settings.storeName}
@@ -41,7 +41,7 @@ export default async function OurStoryPage() {
                     <img src={storyImage} alt={page.title} className="h-full w-full object-cover" />
                   </div>
                   {settings.brandStoryBlock.imageCaption && (
-                    <p className="mt-3 text-[11px] italic text-[#6A635B]">
+                    <p className="mt-3 text-[12px] italic text-[#6A635B]">
                       {settings.brandStoryBlock.imageCaption}
                     </p>
                   )}
@@ -51,7 +51,7 @@ export default async function OurStoryPage() {
               <div className={`${storyImage ? 'md:col-span-7 md:pl-6' : 'md:col-span-12'} space-y-8`}>
                 {page.sections.map((sec, idx) => (
                   <div key={idx} className="border-b border-[#E5E0D8] pb-7 last:border-b-0">
-                    <p className="text-[11px] uppercase tracking-[0.16em] text-[#8C4A32]">
+                    <p className="text-[12px] uppercase tracking-[0.16em] text-[#8C4A32]">
                       0{idx + 1}
                     </p>
                     <h2 className="mt-1.5 font-editorial text-2xl text-[#1F1D1B]">{sec.heading}</h2>

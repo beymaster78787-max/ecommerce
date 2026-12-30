@@ -6,7 +6,6 @@ import { ArrowLeft, CheckCircle2, Lock, MessageCircle, Printer, ShieldCheck } fr
 import { useCart } from '@/context/CartContext';
 import { Order, PaymentMode, StoreSettings } from '@/lib/types';
 import { buildWhatsAppUrl, formatDateTime, formatINR } from '@/lib/format';
-import { PaymentGatewayModal } from './PaymentGatewayModal';
 
 declare global {
   interface Window {
@@ -18,25 +17,39 @@ declare global {
 }
 
 const INDIAN_STATES = [
+  'Andaman and Nicobar Islands',
   'Andhra Pradesh',
+  'Arunachal Pradesh',
   'Assam',
   'Bihar',
   'Chandigarh',
   'Chhattisgarh',
+  'Dadra and Nagar Haveli and Daman and Diu',
   'Delhi',
   'Goa',
   'Gujarat',
   'Haryana',
   'Himachal Pradesh',
+  'Jammu and Kashmir',
+  'Jharkhand',
   'Karnataka',
   'Kerala',
+  'Ladakh',
+  'Lakshadweep',
   'Madhya Pradesh',
   'Maharashtra',
+  'Manipur',
+  'Meghalaya',
+  'Mizoram',
+  'Nagaland',
   'Odisha',
+  'Puducherry',
   'Punjab',
   'Rajasthan',
+  'Sikkim',
   'Tamil Nadu',
   'Telangana',
+  'Tripura',
   'Uttar Pradesh',
   'Uttarakhand',
   'West Bengal',
@@ -73,7 +86,14 @@ export function CheckoutClient({
   razorpayConfigured: boolean;
 }) {
   const { items, subtotal, clearCart } = useCart();
-  const rules = settings.shippingAndPayments;
+  // Online methods are offered only when a real payment gateway is connected.
+  const rules = {
+    ...settings.shippingAndPayments,
+    upiEnabled: razorpayConfigured && settings.shippingAndPayments.upiEnabled,
+    cardEnabled: razorpayConfigured && settings.shippingAndPayments.cardEnabled,
+    otherOnlineEnabled:
+      razorpayConfigured && settings.shippingAndPayments.otherOnlineEnabled !== false,
+  };
 
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
@@ -93,15 +113,6 @@ export function CheckoutClient({
     ? 'Netbanking / Other'
     : 'COD';
   const [paymentMode, setPaymentMode] = useState<PaymentMode>(defaultMode);
-
-  // Built-in Gateway Modal state
-  const [gatewayModalState, setGatewayModalState] = useState<{
-    open: boolean;
-    razorpayOrderId: string;
-    quoteToken: string;
-    amountInr: number;
-    merchantUpiId?: string;
-  } | null>(null);
 
   // Promo code
   const [couponInput, setCouponInput] = useState('');
@@ -155,38 +166,41 @@ export function CheckoutClient({
     }
   };
 
+  const checkoutPayload = (mode: PaymentMode) => ({
+    items: items.map((it) => ({
+      productId: it.productId,
+      size: it.size,
+      quantity: it.quantity,
+      colorName: it.colorName,
+    })),
+    address: {
+      fullName: fullName.trim(),
+      phone: phone.trim(),
+      email: email.trim(),
+      line1: line1.trim(),
+      line2: line2.trim() || undefined,
+      city: city.trim(),
+      state: stateName,
+      pincode: pincode.trim(),
+    },
+    paymentMode: mode,
+    customerNote: customerNote.trim() || undefined,
+    couponCode: appliedCoupon?.code,
+  });
+
   const finalizeServerOrder = async (
     overrideMode?: PaymentMode,
     razorpayPayload?: {
       razorpayOrderId: string;
       razorpayPaymentId: string;
       razorpaySignature: string;
-      quoteToken: string;
     }
   ) => {
     const res = await fetch('/api/store/checkout', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        items: items.map((it) => ({
-          productId: it.productId,
-          size: it.size,
-          quantity: it.quantity,
-          colorName: it.colorName,
-        })),
-        address: {
-          fullName: fullName.trim(),
-          phone: phone.trim(),
-          email: email.trim(),
-          line1: line1.trim(),
-          line2: line2.trim() || undefined,
-          city: city.trim(),
-          state: stateName,
-          pincode: pincode.trim(),
-        },
-        paymentMode: overrideMode || paymentMode,
-        customerNote: customerNote.trim() || undefined,
-        couponCode: appliedCoupon?.code,
+        ...checkoutPayload(overrideMode || paymentMode),
         razorpay: razorpayPayload,
       }),
     });
@@ -194,7 +208,6 @@ export function CheckoutClient({
     if (!res.ok) {
       throw new Error(data.error || 'Could not complete order.');
     }
-    setGatewayModalState(null);
     setPlacedOrder(data.order as Order);
     clearCart();
   };
@@ -220,36 +233,13 @@ export function CheckoutClient({
       const initRes = await fetch('/api/store/payment/create-order', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          items: items.map((it) => ({
-            productId: it.productId,
-            size: it.size,
-            quantity: it.quantity,
-            colorName: it.colorName,
-          })),
-          paymentMode,
-          couponCode: appliedCoupon?.code,
-        }),
+        body: JSON.stringify(checkoutPayload(paymentMode)),
       });
       const initData = await initRes.json();
       if (!initRes.ok) {
         throw new Error(initData.error || 'Unable to open payment gateway.');
       }
 
-      // Mode 1: Built-In Interactive Payment Gateway Modal (opens immediately, zero external script blockers!)
-      if (initData.gatewayType === 'builtin') {
-        setGatewayModalState({
-          open: true,
-          razorpayOrderId: initData.razorpayOrderId,
-          quoteToken: initData.quoteToken,
-          amountInr: initData.amountInr,
-          merchantUpiId: initData.merchantUpiId,
-        });
-        setSubmitting(false);
-        return;
-      }
-
-      // Mode 2: Live / Test Razorpay Checkout SDK when keys are configured in .env.local
       const sdkLoaded = await loadRazorpaySdk();
       if (!sdkLoaded || !window.Razorpay) {
         throw new Error(
@@ -293,11 +283,11 @@ export function CheckoutClient({
               razorpayOrderId: response.razorpay_order_id,
               razorpayPaymentId: response.razorpay_payment_id,
               razorpaySignature: response.razorpay_signature,
-              quoteToken: initData.quoteToken,
             });
           } catch (err) {
+            const reason = err instanceof Error ? err.message : 'Payment verification failed.';
             setErrorMsg(
-              err instanceof Error ? err.message : 'Payment verification failed.'
+              `${reason} Please do not pay again. Contact us with payment ID ${response.razorpay_payment_id}.`
             );
           } finally {
             setSubmitting(false);
@@ -373,22 +363,22 @@ export function CheckoutClient({
 
           <div className="mt-6 grid grid-cols-2 gap-4 border-y border-[#E5E0D8] bg-[#F2EEE8]/60 p-4 text-xs sm:grid-cols-4">
             <div>
-              <p className="text-[10px] uppercase tracking-[0.14em] text-[#6A635B]">Order No.</p>
+              <p className="text-[12px] uppercase tracking-[0.14em] text-[#6A635B]">Order No.</p>
               <p className="mt-1 font-medium text-[#1F1D1B]">{placedOrder.orderNumber}</p>
             </div>
             <div>
-              <p className="text-[10px] uppercase tracking-[0.14em] text-[#6A635B]">Date</p>
+              <p className="text-[12px] uppercase tracking-[0.14em] text-[#6A635B]">Date</p>
               <p className="mt-1 text-[#1F1D1B]">{formatDateTime(placedOrder.createdAt)}</p>
             </div>
             <div>
-              <p className="text-[10px] uppercase tracking-[0.14em] text-[#6A635B]">Payment</p>
+              <p className="text-[12px] uppercase tracking-[0.14em] text-[#6A635B]">Payment</p>
               <p className="mt-1 text-[#1F1D1B]">
                 {placedOrder.paymentMode} ({placedOrder.paymentStatus})
               </p>
             </div>
             <div>
-              <p className="text-[10px] uppercase tracking-[0.14em] text-[#6A635B]">Reference</p>
-              <p className="mt-1 truncate font-mono text-[11px] text-[#1F1D1B]">
+              <p className="text-[12px] uppercase tracking-[0.14em] text-[#6A635B]">Reference</p>
+              <p className="mt-1 truncate font-mono text-[12px] text-[#1F1D1B]">
                 {placedOrder.paymentReferenceId}
               </p>
             </div>
@@ -422,7 +412,7 @@ export function CheckoutClient({
 
           <div className="mt-6 grid grid-cols-1 gap-6 border-t border-[#E5E0D8] pt-6 sm:grid-cols-2 text-xs">
             <div>
-              <p className="text-[11px] uppercase tracking-[0.14em] text-[#6A635B]">
+              <p className="text-[12px] uppercase tracking-[0.14em] text-[#6A635B]">
                 Delivery Address
               </p>
               <p className="mt-2 font-medium text-[#1F1D1B]">{placedOrder.address.fullName}</p>
@@ -513,7 +503,7 @@ export function CheckoutClient({
             {settings.wordmark || settings.storeName}
           </Link>
 
-          <div className="inline-flex items-center gap-1.5 text-[11px] text-[#6A635B]">
+          <div className="inline-flex items-center gap-1.5 text-[12px] text-[#6A635B]">
             <Lock className="h-3.5 w-3.5 text-[#8C4A32]" />
             <span className="hidden sm:inline">Encrypted Checkout</span>
           </div>
@@ -544,15 +534,16 @@ export function CheckoutClient({
                 <h2 className="font-editorial text-2xl text-[#1F1D1B]">
                   1. Delivery Details (Guest Checkout)
                 </h2>
-                <span className="text-[11px] text-[#6A635B]">No account required</span>
+                <span className="text-[12px] text-[#6A635B]">No account required</span>
               </div>
 
               <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="sm:col-span-2">
-                  <label className="block text-[11px] uppercase tracking-[0.12em] text-[#6A635B] mb-1">
+                  <label htmlFor="checkout-full-name" className="block text-[12px] uppercase tracking-[0.12em] text-[#6A635B] mb-1">
                     Full Name *
                   </label>
                   <input
+                    id="checkout-full-name"
                     type="text"
                     required
                     maxLength={120}
@@ -564,10 +555,11 @@ export function CheckoutClient({
                 </div>
 
                 <div>
-                  <label className="block text-[11px] uppercase tracking-[0.12em] text-[#6A635B] mb-1">
+                  <label htmlFor="checkout-mobile-number" className="block text-[12px] uppercase tracking-[0.12em] text-[#6A635B] mb-1">
                     Mobile Number *
                   </label>
                   <input
+                    id="checkout-mobile-number"
                     type="tel"
                     required
                     maxLength={20}
@@ -579,10 +571,11 @@ export function CheckoutClient({
                 </div>
 
                 <div>
-                  <label className="block text-[11px] uppercase tracking-[0.12em] text-[#6A635B] mb-1">
+                  <label htmlFor="checkout-email-address" className="block text-[12px] uppercase tracking-[0.12em] text-[#6A635B] mb-1">
                     Email Address *
                   </label>
                   <input
+                    id="checkout-email-address"
                     type="email"
                     required
                     maxLength={160}
@@ -594,10 +587,11 @@ export function CheckoutClient({
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="block text-[11px] uppercase tracking-[0.12em] text-[#6A635B] mb-1">
+                  <label htmlFor="checkout-house-flat-no-building-street" className="block text-[12px] uppercase tracking-[0.12em] text-[#6A635B] mb-1">
                     House / Flat No., Building & Street *
                   </label>
                   <input
+                    id="checkout-house-flat-no-building-street"
                     type="text"
                     required
                     maxLength={220}
@@ -609,10 +603,11 @@ export function CheckoutClient({
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="block text-[11px] uppercase tracking-[0.12em] text-[#6A635B] mb-1">
+                  <label htmlFor="checkout-area-landmark" className="block text-[12px] uppercase tracking-[0.12em] text-[#6A635B] mb-1">
                     Area / Landmark (Optional)
                   </label>
                   <input
+                    id="checkout-area-landmark"
                     type="text"
                     maxLength={220}
                     value={line2}
@@ -623,10 +618,11 @@ export function CheckoutClient({
                 </div>
 
                 <div>
-                  <label className="block text-[11px] uppercase tracking-[0.12em] text-[#6A635B] mb-1">
+                  <label htmlFor="checkout-pincode" className="block text-[12px] uppercase tracking-[0.12em] text-[#6A635B] mb-1">
                     Pincode (6 digits) *
                   </label>
                   <input
+                    id="checkout-pincode"
                     type="text"
                     required
                     maxLength={6}
@@ -639,10 +635,11 @@ export function CheckoutClient({
                 </div>
 
                 <div>
-                  <label className="block text-[11px] uppercase tracking-[0.12em] text-[#6A635B] mb-1">
+                  <label htmlFor="checkout-city-town" className="block text-[12px] uppercase tracking-[0.12em] text-[#6A635B] mb-1">
                     City / Town *
                   </label>
                   <input
+                    id="checkout-city-town"
                     type="text"
                     required
                     maxLength={80}
@@ -654,10 +651,11 @@ export function CheckoutClient({
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="block text-[11px] uppercase tracking-[0.12em] text-[#6A635B] mb-1">
+                  <label htmlFor="checkout-state" className="block text-[12px] uppercase tracking-[0.12em] text-[#6A635B] mb-1">
                     State *
                   </label>
                   <select
+                    id="checkout-state"
                     value={stateName}
                     onChange={(e) => setStateName(e.target.value)}
                     className="w-full rounded-[2px] border border-[#E5E0D8] bg-[#FAF8F5] px-3.5 py-2.5 text-xs focus:border-[#8C4A32] focus:outline-none"
@@ -671,10 +669,11 @@ export function CheckoutClient({
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="block text-[11px] uppercase tracking-[0.12em] text-[#6A635B] mb-1">
+                  <label htmlFor="checkout-order-delivery-note" className="block text-[12px] uppercase tracking-[0.12em] text-[#6A635B] mb-1">
                     Order / Delivery Note (Optional)
                   </label>
                   <textarea
+                    id="checkout-order-delivery-note"
                     rows={2}
                     maxLength={500}
                     value={customerNote}
@@ -690,12 +689,12 @@ export function CheckoutClient({
             <section className="border border-[#E5E0D8] bg-[#FAF8F5] p-6">
               <div className="flex items-baseline justify-between border-b border-[#E5E0D8] pb-3">
                 <h2 className="font-editorial text-2xl text-[#1F1D1B]">2. Payment Method</h2>
-                <span className="inline-flex items-center gap-1 text-[11px] text-[#6A635B]">
+                <span className="inline-flex items-center gap-1 text-[12px] text-[#6A635B]">
                   <ShieldCheck className="h-3.5 w-3.5 text-[#8C4A32]" />
                   <span>
                     {razorpayConfigured
                       ? 'Razorpay Live Gateway Active'
-                      : 'Interactive Payment Gateway Active'}
+                      : 'Cash on Delivery'}
                   </span>
                 </span>
               </div>
@@ -722,12 +721,12 @@ export function CheckoutClient({
                           <p className="text-xs font-medium text-[#1F1D1B]">
                             UPI (Google Pay, PhonePe, Paytm, BHIM & QR)
                           </p>
-                          <p className="text-[11px] text-[#6A635B]">
+                          <p className="text-[12px] text-[#6A635B]">
                             Opens UPI QR & VPA payment gateway · Zero extra fee
                           </p>
                         </div>
                       </div>
-                      <span className="text-[10px] uppercase tracking-wider text-[#8C4A32]">
+                      <span className="text-[12px] uppercase tracking-wider text-[#8C4A32]">
                         Instant
                       </span>
                     </div>
@@ -754,7 +753,7 @@ export function CheckoutClient({
                         <p className="text-xs font-medium text-[#1F1D1B]">
                           Credit / Debit Card (Visa, Mastercard, RuPay, Amex)
                         </p>
-                        <p className="text-[11px] text-[#6A635B]">
+                        <p className="text-[12px] text-[#6A635B]">
                           3D-Secure OTP verified payment gateway
                         </p>
                       </div>
@@ -782,7 +781,7 @@ export function CheckoutClient({
                         <p className="text-xs font-medium text-[#1F1D1B]">
                           Netbanking & Other Online Options
                         </p>
-                        <p className="text-[11px] text-[#6A635B]">
+                        <p className="text-[12px] text-[#6A635B]">
                           All major Indian banks & online wallets
                         </p>
                       </div>
@@ -814,7 +813,7 @@ export function CheckoutClient({
                           <p className="text-xs font-medium text-[#1F1D1B]">
                             Cash on Delivery (COD)
                           </p>
-                          <p className="text-[11px] text-[#6A635B]">
+                          <p className="text-[12px] text-[#6A635B]">
                             {codAllowedForAmount
                               ? rules.codFee > 0
                                 ? `Pay at doorstep (+${formatINR(rules.codFee, settings.currencySymbol)} COD handling)`
@@ -871,12 +870,13 @@ export function CheckoutClient({
                       value={couponInput}
                       onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
                       placeholder="Promo code"
+                      aria-label="Promo code"
                       className="flex-1 rounded-[2px] border border-[#E5E0D8] bg-[#FAF8F5] px-3 py-2 text-xs uppercase focus:border-[#8C4A32] focus:outline-none"
                     />
                     <button
                       type="button"
                       onClick={handleApplyCoupon}
-                      className="rounded-[2px] border border-[#1F1D1B] px-4 py-2 text-[11px] uppercase tracking-[0.14em] text-[#1F1D1B] hover:bg-[#1F1D1B] hover:text-[#FAF8F5] transition-colors"
+                      className="rounded-[2px] border border-[#1F1D1B] px-4 py-2 text-[12px] uppercase tracking-[0.14em] text-[#1F1D1B] hover:bg-[#1F1D1B] hover:text-[#FAF8F5] transition-colors"
                     >
                       Apply
                     </button>
@@ -931,7 +931,7 @@ export function CheckoutClient({
                       {formatINR(grandTotal, settings.currencySymbol)}
                     </span>
                   </div>
-                  <p className="text-[11px] text-[#6A635B]">
+                  <p className="text-[12px] text-[#6A635B]">
                     {rules.gstPercentage > 0 ? `Includes ${rules.gstPercentage}% GST · ` : ''}
                     {rules.exchangeWindowDays}-day size exchange window
                   </p>
@@ -977,37 +977,6 @@ export function CheckoutClient({
         </form>
       )}
 
-      {/* Interactive Built-in Payment Gateway Modal */}
-      {gatewayModalState?.open && (
-        <PaymentGatewayModal
-          open={gatewayModalState.open}
-          onClose={() => setGatewayModalState(null)}
-          storeName={settings.storeName}
-          currencySymbol={settings.currencySymbol}
-          amountInr={gatewayModalState.amountInr}
-          razorpayOrderId={gatewayModalState.razorpayOrderId}
-          quoteToken={gatewayModalState.quoteToken}
-          merchantUpiId={gatewayModalState.merchantUpiId}
-          initialMode={paymentMode}
-          customerName={fullName}
-          customerPhone={phone}
-          items={items.map((it) => ({
-            productId: it.productId,
-            size: it.size,
-            quantity: it.quantity,
-            colorName: it.colorName,
-          }))}
-          couponCode={appliedCoupon?.code}
-          onAuthorized={async (authResult) => {
-            await finalizeServerOrder(authResult.chosenMode, {
-              razorpayOrderId: authResult.razorpayOrderId,
-              razorpayPaymentId: authResult.razorpayPaymentId,
-              razorpaySignature: authResult.razorpaySignature,
-              quoteToken: gatewayModalState.quoteToken,
-            });
-          }}
-        />
-      )}
     </div>
   );
 }

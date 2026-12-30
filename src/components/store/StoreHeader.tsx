@@ -36,7 +36,7 @@ export function StoreHeader({ settings, products }: StoreHeaderProps) {
   return (
     <>
       {settings.announcement.enabled && settings.announcement.text && (
-        <div className="border-b border-[#E5E0D8] bg-[#F2EEE8] px-4 py-2 text-center text-[11px] tracking-[0.06em] text-[#1F1D1B]">
+        <div className="border-b border-[#E5E0D8] bg-[#F2EEE8] px-4 py-2 text-center text-[12px] tracking-[0.06em] text-[#1F1D1B]">
           <span>{settings.announcement.text}</span>
           {settings.announcement.linkText && (
             <Link
@@ -50,7 +50,7 @@ export function StoreHeader({ settings, products }: StoreHeaderProps) {
       )}
 
       <header className="sticky top-0 z-40 border-b border-[#E5E0D8] bg-[#FAF8F5]/95 backdrop-blur-[2px]">
-        <div className="mx-auto grid h-16 max-w-7xl grid-cols-3 items-center px-4 sm:px-6 lg:px-10">
+        <div className="mx-auto grid h-16 max-w-7xl grid-cols-[1fr_auto_1fr] gap-x-1 min-[360px]:gap-x-3 md:grid-cols-3 md:gap-x-0 items-center px-4 sm:px-6 lg:px-10">
           {/* Left Navigation */}
           <div className="flex items-center gap-6">
             <button
@@ -85,14 +85,14 @@ export function StoreHeader({ settings, products }: StoreHeaderProps) {
           <div className="text-center">
             <Link
               href="/"
-              className="font-editorial text-xl sm:text-2xl tracking-[0.22em] text-[#1F1D1B] uppercase"
+              className="whitespace-nowrap font-editorial text-[17px] tracking-[0.1em] sm:text-2xl sm:tracking-[0.22em] text-[#1F1D1B] uppercase"
             >
               {settings.wordmark}
             </Link>
           </div>
 
           {/* Right Icons */}
-          <div className="flex items-center justify-end gap-3 sm:gap-5">
+          <div className="flex items-center justify-end gap-0.5 sm:gap-5">
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
@@ -139,7 +139,7 @@ export function StoreHeader({ settings, products }: StoreHeaderProps) {
                 <span className="font-editorial text-lg tracking-[0.2em] uppercase">
                   {settings.wordmark}
                 </span>
-                <button type="button" onClick={() => setMobileMenuOpen(false)} className="p-1">
+                <button type="button" onClick={() => setMobileMenuOpen(false)} aria-label="Close" className="p-1">
                   <X className="h-5 w-5 stroke-[1.5]" />
                 </button>
               </div>
@@ -175,13 +175,16 @@ export function StoreHeader({ settings, products }: StoreHeaderProps) {
                 <Link href="/shipping-and-returns" onClick={() => setMobileMenuOpen(false)}>
                   Shipping & 7-Day Size Exchange
                 </Link>
+                <Link href="/track-order" onClick={() => setMobileMenuOpen(false)}>
+                  Track Order
+                </Link>
                 <Link href="/contact" onClick={() => setMobileMenuOpen(false)}>
                   Contact
                 </Link>
               </div>
             </div>
 
-            <p className="text-[11px] leading-relaxed text-[#6A635B]">{settings.studioAddress}</p>
+            <p className="text-[12px] leading-relaxed text-[#6A635B]">{settings.studioAddress}</p>
           </div>
         </div>
       )}
@@ -196,6 +199,7 @@ export function StoreHeader({ settings, products }: StoreHeaderProps) {
                 <input
                   type="text"
                   autoFocus
+                  aria-label="Search dresses"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Search dresses by title, silhouette, fabric, or color..."
@@ -205,6 +209,7 @@ export function StoreHeader({ settings, products }: StoreHeaderProps) {
               <button
                 type="button"
                 onClick={() => setSearchOpen(false)}
+                aria-label="Close search"
                 className="p-1.5 text-[#1F1D1B] hover:text-[#8C4A32]"
               >
                 <X className="h-5 w-5 stroke-[1.5]" />
@@ -212,7 +217,7 @@ export function StoreHeader({ settings, products }: StoreHeaderProps) {
             </div>
 
             <div className="mt-6">
-              <p className="text-[11px] uppercase tracking-[0.16em] text-[#6A635B] mb-4">
+              <p className="text-[12px] uppercase tracking-[0.16em] text-[#6A635B] mb-4">
                 {query.trim() ? `Matches (${searchResults.length})` : `Dresses (${searchResults.length})`}
               </p>
               {searchResults.length === 0 ? (
@@ -265,17 +270,30 @@ export function StoreHeader({ settings, products }: StoreHeaderProps) {
             <div>
               <div className="flex items-center justify-between border-b border-[#E5E0D8] pb-4">
                 <h3 className="font-editorial text-2xl">Client & Studio Desk</h3>
-                <button type="button" onClick={() => setAccountOpen(false)} className="p-1">
+                <button type="button" onClick={() => setAccountOpen(false)} aria-label="Close" className="p-1">
                   <X className="h-5 w-5 stroke-[1.5]" />
                 </button>
               </div>
 
               <p className="mt-4 text-xs leading-relaxed text-[#6A635B]">
-                Kala Studio supports fast guest checkout without mandatory passwords. Track orders,
+                {settings.storeName} supports fast guest checkout without mandatory passwords. Track orders,
                 request a 7-day doorstep size exchange.
               </p>
 
               <div className="mt-6 space-y-3">
+                <Link
+                  href="/track-order"
+                  onClick={() => setAccountOpen(false)}
+                  className="block border border-[#E5E0D8] p-4 hover:border-[#1F1D1B] transition-colors"
+                >
+                  <p className="text-xs font-medium uppercase tracking-[0.12em] text-[#1F1D1B]">
+                    Track Your Order
+                  </p>
+                  <p className="mt-1 text-xs text-[#6A635B]">
+                    Check status with your order number and mobile number.
+                  </p>
+                </Link>
+
                 <Link
                   href="/shipping-and-returns#exchange-form"
                   onClick={() => setAccountOpen(false)}
@@ -305,7 +323,7 @@ export function StoreHeader({ settings, products }: StoreHeaderProps) {
               </div>
             </div>
 
-            <p className="text-[11px] text-[#6A635B]">{settings.dispatchHoursNote}</p>
+            <p className="text-[12px] text-[#6A635B]">{settings.dispatchHoursNote}</p>
           </div>
         </div>
       )}

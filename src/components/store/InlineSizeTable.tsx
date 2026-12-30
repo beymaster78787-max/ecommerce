@@ -42,7 +42,7 @@ export function InlineSizeTable({
 
       <div className="overflow-x-auto border border-[#E5E0D8]">
         <table className="w-full text-left text-xs">
-          <thead className="border-b border-[#E5E0D8] bg-[#F2EEE8] text-[11px] uppercase tracking-[0.1em] text-[#6A635B]">
+          <thead className="border-b border-[#E5E0D8] bg-[#F2EEE8] text-[12px] uppercase tracking-[0.1em] text-[#6A635B]">
             <tr>
               <th className="px-4 py-3 font-medium">Size</th>
               <th className="px-4 py-3 font-medium">UK Ref</th>

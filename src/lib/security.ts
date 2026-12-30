@@ -1,3 +1,5 @@
+import type { DeliveryAddress } from './types';
+
 interface RateBucket {
   count: number;
   resetAt: number;
@@ -107,6 +109,27 @@ export function normalizePhoneDigits(phone: string): string {
 export function validatePhone(phone: string): boolean {
   const digits = normalizePhoneDigits(phone);
   return digits.length >= 10 && digits.length <= 13;
+}
+
+/** Returns an error message, or null when the delivery address is complete and valid. */
+export function validateDeliveryAddress(address?: Partial<DeliveryAddress>): string | null {
+  const field = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
+  const pincode = field(address?.pincode);
+  if (
+    !field(address?.fullName) ||
+    !field(address?.phone) ||
+    !field(address?.email) ||
+    !pincode ||
+    !field(address?.line1) ||
+    !field(address?.city) ||
+    !field(address?.state)
+  ) {
+    return 'Please complete all required delivery address fields.';
+  }
+  if (!validateEmail(field(address?.email))) return 'Please enter a valid email address.';
+  if (!validatePhone(field(address?.phone))) return 'Please enter a valid 10-digit mobile number.';
+  if (!/^[1-9]\d{5}$/.test(pincode)) return 'Please enter a valid 6-digit Indian pincode.';
+  return null;
 }
 
 export function detectImageExtensionFromMagicBytes(buf: Buffer): 'jpg' | 'png' | 'webp' | 'avif' | null {

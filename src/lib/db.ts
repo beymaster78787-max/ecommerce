@@ -4,8 +4,6 @@ import { INITIAL_DATABASE } from './seed';
 import {
   computeServerOrderQuote,
   getRazorpayConfig,
-  verifyBuiltinGatewayPayment,
-  verifyQuoteBindingToken,
   verifyRazorpayPaymentSignature,
 } from './razorpay';
 import { sanitizeText } from './security';
@@ -20,6 +18,7 @@ import {
   Order,
   PaymentMode,
   PaymentStatus,
+  PendingCheckout,
   Product,
   ReturnExchangeRequest,
   SizeCode,
@@ -30,7 +29,8 @@ import {
 const DATA_DIR = path.join(process.cwd(), 'data');
 const DB_PATH = path.join(DATA_DIR, 'kala-db.json');
 
-let writeChain: Promise<unknown> = Promise.resolve();
+// One write queue per process, shared even if routes are bundled with separate copies of this file.
+const writeQueue = globalThis as typeof globalThis & { kalaDbWriteChain?: Promise<unknown> };
 
 async function ensureDbFile(): Promise<void> {
   try {
@@ -48,7 +48,7 @@ export async function getDb(): Promise<KalaDatabase> {
 }
 
 export function mutateDb<T>(mutator: (db: KalaDatabase) => T | Promise<T>): Promise<T> {
-  const next = writeChain.then(async () => {
+  const next = (writeQueue.kalaDbWriteChain ?? Promise.resolve()).then(async () => {
     const db = await getDb();
     const result = await mutator(db);
     await fs.mkdir(DATA_DIR, { recursive: true });
@@ -57,7 +57,7 @@ export function mutateDb<T>(mutator: (db: KalaDatabase) => T | Promise<T>): Prom
     await fs.rename(tmpPath, DB_PATH);
     return result;
   });
-  writeChain = next.catch(() => undefined);
+  writeQueue.kalaDbWriteChain = next.catch(() => undefined);
   return next;
 }
 
@@ -108,7 +108,6 @@ export interface RazorpayVerificationPayload {
   razorpayOrderId: string;
   razorpayPaymentId: string;
   razorpaySignature: string;
-  quoteToken: string;
 }
 
 export interface CreateOrderInput {
@@ -125,120 +124,42 @@ export interface CreateOrderInput {
   razorpay?: RazorpayVerificationPayload;
 }
 
-export async function createOrder(input: CreateOrderInput): Promise<Order> {
-  return mutateDb((db) => {
-    const quote = computeServerOrderQuote(
-      db,
-      input.items,
-      input.paymentMode,
-      input.couponCode
-    );
+export type CheckoutDraft = Omit<PendingCheckout, 'razorpayOrderId' | 'createdAt'>;
 
-    let paymentReferenceId = 'COD';
-    let paymentStatus: PaymentStatus = 'COD Pending';
+/** Prices and validates a checkout on the server without changing anything. */
+export function buildCheckoutDraft(db: KalaDatabase, input: CreateOrderInput): CheckoutDraft {
+  const quote = computeServerOrderQuote(db, input.items, input.paymentMode, input.couponCode);
 
-    // Strict cryptographic verification for online payments (UPI / Card / Netbanking)
-    if (
-      input.paymentMode === 'UPI' ||
-      input.paymentMode === 'Card' ||
-      input.paymentMode === 'Netbanking / Other'
-    ) {
-      const rzpConfig = getRazorpayConfig(
-        db.settings.shippingAndPayments.razorpayKeyIdPlaceholder
-      );
-      if (!input.razorpay) {
-        throw new Error('Missing payment gateway verification signature.');
-      }
+  const items: Order['items'] = input.items.map((reqItem) => {
+    const product = db.products.find((p) => p.id === reqItem.productId && p.active)!;
+    const sizeEntry = product.sizes.find((s) => s.size === reqItem.size)!;
+    const requestedColor = sanitizeText(reqItem.colorName, 60);
+    const matchedSwatch = requestedColor
+      ? product.colorSwatches.find(
+          (sw) => sw.name.toLowerCase() === requestedColor.toLowerCase()
+        )
+      : undefined;
+    const swatchThumb = matchedSwatch?.images?.find((img) => img.url)?.url;
 
-      const {
-        razorpayOrderId,
-        razorpayPaymentId,
-        razorpaySignature,
-        quoteToken,
-      } = input.razorpay;
+    return {
+      productId: product.id,
+      productSlug: product.slug,
+      title: product.title,
+      colorName: matchedSwatch?.name || product.primaryColorName,
+      colorHex: matchedSwatch?.hex || product.primaryColorHex,
+      size: reqItem.size,
+      sku: sizeEntry.sku,
+      price: product.price,
+      quantity: reqItem.quantity,
+      thumbnail: swatchThumb || product.images[0]?.url || '',
+    };
+  });
 
-      // 1. Prevent replay attacks using an already-recorded payment ID
-      const alreadyUsed = db.orders.some(
-        (o) => o.paymentReferenceId === razorpayPaymentId
-      );
-      if (alreadyUsed) {
-        throw new Error('This payment transaction has already been processed.');
-      }
-
-      // 2. Verify HMAC-SHA256 signature (Razorpay live secret OR built-in gateway secret)
-      const sigOk = rzpConfig.isConfigured
-        ? verifyRazorpayPaymentSignature({
-            razorpayOrderId,
-            razorpayPaymentId,
-            razorpaySignature,
-            keySecret: rzpConfig.keySecret,
-          })
-        : verifyBuiltinGatewayPayment({
-            razorpayOrderId,
-            razorpayPaymentId,
-            razorpaySignature,
-          });
-      if (!sigOk) {
-        throw new Error('Payment signature verification failed.');
-      }
-
-      // 3. Verify quote binding so paid order_id matches exact items & total amount
-      const quoteOk = verifyQuoteBindingToken(quoteToken, {
-        razorpayOrderId,
-        amountPaise: quote.amountPaise,
-        itemsDigest: quote.itemsDigest,
-      });
-      if (!quoteOk) {
-        throw new Error(
-          'Cart items or total changed during payment. Please contact support with your payment ID.'
-        );
-      }
-
-      paymentReferenceId = sanitizeText(razorpayPaymentId, 80);
-      paymentStatus = 'Paid';
-    }
-
-    // Deduct stock atomically & build verified order items
-    const orderItems: Order['items'] = [];
-    for (const reqItem of input.items) {
-      const product = db.products.find((p) => p.id === reqItem.productId && p.active)!;
-      const sizeEntry = product.sizes.find((s) => s.size === reqItem.size)!;
-
-      sizeEntry.stock -= reqItem.quantity;
-      product.soldCount = (product.soldCount || 0) + reqItem.quantity;
-
-      const requestedColor = sanitizeText(reqItem.colorName, 60);
-      const matchedSwatch = requestedColor
-        ? product.colorSwatches.find(
-            (sw) => sw.name.toLowerCase() === requestedColor.toLowerCase()
-          )
-        : undefined;
-      const colorName = matchedSwatch?.name || product.primaryColorName;
-      const colorHex = matchedSwatch?.hex || product.primaryColorHex;
-      const swatchThumb = matchedSwatch?.images?.find((img) => img.url)?.url;
-
-      orderItems.push({
-        productId: product.id,
-        productSlug: product.slug,
-        title: product.title,
-        colorName,
-        colorHex,
-        size: reqItem.size,
-        sku: sizeEntry.sku,
-        price: product.price,
-        quantity: reqItem.quantity,
-        thumbnail: swatchThumb || product.images[0]?.url || '',
-      });
-    }
-
-    if (quote.appliedCouponCode) {
-      const cpn = db.coupons.find(
-        (c) => c.active && c.code.toUpperCase() === quote.appliedCouponCode!.toUpperCase()
-      );
-      if (cpn) cpn.usageCount += 1;
-    }
-
-    const cleanAddress: DeliveryAddress = {
+  return {
+    amountPaise: quote.amountPaise,
+    paymentMode: input.paymentMode,
+    items,
+    address: {
       fullName: sanitizeText(input.address.fullName, 120),
       phone: sanitizeText(input.address.phone, 24),
       email: sanitizeText(input.address.email, 160),
@@ -247,86 +168,217 @@ export async function createOrder(input: CreateOrderInput): Promise<Order> {
       city: sanitizeText(input.address.city, 80),
       state: sanitizeText(input.address.state, 80),
       pincode: sanitizeText(input.address.pincode, 10),
+    },
+    customerNote: sanitizeText(input.customerNote, 500) || undefined,
+    subtotal: quote.subtotal,
+    shippingFee: quote.shippingFee,
+    codFee: quote.codFee,
+    discountCode: quote.appliedCouponCode,
+    discountAmount: quote.discountAmount,
+    total: quote.total,
+  };
+}
+
+/** Takes stock and writes the order, customer and coupon usage. Call inside mutateDb. */
+function recordOrder(
+  db: KalaDatabase,
+  draft: CheckoutDraft,
+  payment: {
+    status: PaymentStatus;
+    referenceId: string;
+    razorpayOrderId?: string;
+    note: string;
+  }
+): Order {
+  const shortages: string[] = [];
+  const items = draft.items.map((item) => {
+    const product = db.products.find((p) => p.id === item.productId);
+    const sizeEntry = product?.sizes.find((s) => s.size === item.size);
+    // A paid order is always kept, even if the last piece sold while the customer was paying.
+    const stockDeducted = Math.min(item.quantity, Math.max(0, sizeEntry?.stock ?? 0));
+    if (sizeEntry) sizeEntry.stock -= stockDeducted;
+    if (product) product.soldCount = (product.soldCount || 0) + item.quantity;
+    if (stockDeducted < item.quantity) {
+      shortages.push(`${item.title} (${item.size}) short by ${item.quantity - stockDeducted}`);
+    }
+    return { ...item, stockDeducted };
+  });
+
+  if (draft.discountCode) {
+    const code = draft.discountCode.toUpperCase();
+    const coupon = db.coupons.find((c) => c.code.toUpperCase() === code);
+    if (coupon) coupon.usageCount += 1;
+  }
+
+  const { address } = draft;
+  const now = new Date().toISOString();
+  const emailLower = address.email.toLowerCase();
+  let customer = db.customers.find(
+    (c) => c.email.toLowerCase() === emailLower || c.phone === address.phone
+  );
+
+  if (customer) {
+    customer.name = address.fullName;
+    customer.phone = address.phone;
+    customer.email = address.email;
+    customer.city = address.city;
+    customer.state = address.state;
+    customer.pincode = address.pincode;
+    customer.addressLine1 = address.line1;
+    customer.totalOrders += 1;
+    customer.totalSpent += draft.total;
+    customer.lastOrderAt = now;
+    customer.preferredSize = items[0]?.size || customer.preferredSize;
+  } else {
+    customer = {
+      id: `cust-${Date.now()}`,
+      name: address.fullName,
+      email: address.email,
+      phone: address.phone,
+      city: address.city,
+      state: address.state,
+      pincode: address.pincode,
+      addressLine1: address.line1,
+      totalOrders: 1,
+      totalSpent: draft.total,
+      preferredSize: items[0]?.size,
+      firstOrderAt: now,
+      lastOrderAt: now,
     };
+    db.customers.unshift(customer);
+  }
 
-    const now = new Date().toISOString();
-    const emailLower = cleanAddress.email.toLowerCase();
-    let customer = db.customers.find(
-      (c) => c.email.toLowerCase() === emailLower || c.phone === cleanAddress.phone
+  const order: Order = {
+    id: `ord-${Date.now()}`,
+    orderNumber: `KS-${new Date().getFullYear()}-${1001 + db.orders.length}`,
+    createdAt: now,
+    customerId: customer.id,
+    items,
+    address,
+    customerNote: draft.customerNote,
+    adminNote: shortages.length
+      ? `PAID BUT OUT OF STOCK: ${shortages.join('; ')}. Restock or refund the customer.`
+      : undefined,
+    paymentMode: draft.paymentMode,
+    paymentStatus: payment.status,
+    paymentReferenceId: payment.referenceId,
+    razorpayOrderId: payment.razorpayOrderId,
+    fulfillmentStatus: 'Confirmed',
+    subtotal: draft.subtotal,
+    shippingFee: draft.shippingFee,
+    codFee: draft.codFee,
+    discountCode: draft.discountCode,
+    discountAmount: draft.discountAmount,
+    total: draft.total,
+    tracking: {
+      courierName: '',
+      awbNumber: '',
+      trackingUrl: '',
+    },
+    timeline: [{ status: 'Confirmed', timestamp: now, note: payment.note }],
+  };
+
+  db.orders.unshift(order);
+  return order;
+}
+
+const PENDING_CHECKOUT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** Must succeed before the payment window opens, so no payment can arrive without its order. */
+export async function savePendingCheckout(pending: PendingCheckout): Promise<void> {
+  await mutateDb((db) => {
+    const cutoff = Date.now() - PENDING_CHECKOUT_TTL_MS;
+    db.pendingCheckouts = (db.pendingCheckouts || []).filter(
+      (p) => new Date(p.createdAt).getTime() > cutoff
     );
+    db.pendingCheckouts.push(pending);
+  });
+}
 
-    if (customer) {
-      customer.name = cleanAddress.fullName;
-      customer.phone = cleanAddress.phone;
-      customer.email = cleanAddress.email;
-      customer.city = cleanAddress.city;
-      customer.state = cleanAddress.state;
-      customer.pincode = cleanAddress.pincode;
-      customer.addressLine1 = cleanAddress.line1;
-      customer.totalOrders += 1;
-      customer.totalSpent += quote.total;
-      customer.lastOrderAt = now;
-      customer.preferredSize = orderItems[0]?.size || customer.preferredSize;
-    } else {
-      customer = {
-        id: `cust-${Date.now()}`,
-        name: cleanAddress.fullName,
-        email: cleanAddress.email,
-        phone: cleanAddress.phone,
-        city: cleanAddress.city,
-        state: cleanAddress.state,
-        pincode: cleanAddress.pincode,
-        addressLine1: cleanAddress.line1,
-        totalOrders: 1,
-        totalSpent: quote.total,
-        preferredSize: orderItems[0]?.size,
-        firstOrderAt: now,
-        lastOrderAt: now,
-      };
-      db.customers.unshift(customer);
+/**
+ * Turns a verified payment into an order exactly once. The browser and the webhook both call
+ * this; whichever is second gets the existing order. Returns null if the checkout is unknown.
+ */
+export async function completePaidCheckout(params: {
+  razorpayOrderId: string;
+  razorpayPaymentId: string;
+  paidPaise?: number;
+  source: string;
+}): Promise<{ order: Order; created: boolean } | null> {
+  return mutateDb((db) => {
+    const existing = db.orders.find(
+      (o) =>
+        o.razorpayOrderId === params.razorpayOrderId ||
+        o.paymentReferenceId === params.razorpayPaymentId
+    );
+    if (existing) return { order: existing, created: false };
+
+    const pending = (db.pendingCheckouts || []).find(
+      (p) => p.razorpayOrderId === params.razorpayOrderId
+    );
+    if (!pending) return null;
+    if (params.paidPaise !== undefined && params.paidPaise < pending.amountPaise) {
+      throw new Error('Captured amount is lower than the order total.');
     }
 
-    const nextSeq = 1001 + db.orders.length;
-    const orderNumber = `KS-${new Date().getFullYear()}-${nextSeq}`;
-
-    const order: Order = {
-      id: `ord-${Date.now()}`,
-      orderNumber,
-      createdAt: now,
-      customerId: customer.id,
-      items: orderItems,
-      address: cleanAddress,
-      customerNote: sanitizeText(input.customerNote, 500) || undefined,
-      paymentMode: input.paymentMode,
-      paymentStatus,
-      paymentReferenceId,
-      fulfillmentStatus: 'Confirmed',
-      subtotal: quote.subtotal,
-      shippingFee: quote.shippingFee,
-      codFee: quote.codFee,
-      discountCode: quote.appliedCouponCode,
-      discountAmount: quote.discountAmount,
-      total: quote.total,
-      tracking: {
-        courierName: '',
-        awbNumber: '',
-        trackingUrl: '',
-      },
-      timeline: [
-        {
-          status: 'Confirmed',
-          timestamp: now,
-          note:
-            input.paymentMode === 'COD'
-              ? 'Order placed via Cash on Delivery'
-              : `Razorpay ${input.paymentMode} payment verified (${paymentReferenceId})`,
-        },
-      ],
-    };
-
-    db.orders.unshift(order);
-    return order;
+    const order = recordOrder(db, pending, {
+      status: 'Paid',
+      referenceId: sanitizeText(params.razorpayPaymentId, 80),
+      razorpayOrderId: params.razorpayOrderId,
+      note: `Razorpay ${pending.paymentMode} payment verified by ${params.source} (${params.razorpayPaymentId})`,
+    });
+    db.pendingCheckouts = db.pendingCheckouts!.filter((p) => p !== pending);
+    return { order, created: true };
   });
+}
+
+export async function createOrder(
+  input: CreateOrderInput
+): Promise<{ order: Order; created: boolean }> {
+  if (input.paymentMode === 'COD') {
+    const order = await mutateDb((db) =>
+      recordOrder(db, buildCheckoutDraft(db, input), {
+        status: 'COD Pending',
+        referenceId: 'COD',
+        note: 'Order placed via Cash on Delivery',
+      })
+    );
+    return { order, created: true };
+  }
+
+  const db = await getDb();
+  const rzpConfig = getRazorpayConfig(
+    db.settings.shippingAndPayments.razorpayKeyIdPlaceholder
+  );
+  if (!rzpConfig.isConfigured) {
+    throw new Error('Online payment is currently unavailable.');
+  }
+  if (!input.razorpay) {
+    throw new Error('Missing payment gateway verification signature.');
+  }
+
+  const { razorpayOrderId, razorpayPaymentId, razorpaySignature } = input.razorpay;
+  if (
+    !verifyRazorpayPaymentSignature({
+      razorpayOrderId,
+      razorpayPaymentId,
+      razorpaySignature,
+      keySecret: rzpConfig.keySecret,
+    })
+  ) {
+    throw new Error('Payment signature verification failed.');
+  }
+
+  // Items, prices and address come from the checkout saved before payment, not from the browser.
+  const result = await completePaidCheckout({
+    razorpayOrderId,
+    razorpayPaymentId,
+    source: 'checkout',
+  });
+  if (!result) {
+    throw new Error('We could not find the checkout for this payment.');
+  }
+  return result;
 }
 
 export interface UpdateOrderPatch {
@@ -368,7 +420,22 @@ export async function updateOrder(
         for (const item of order.items) {
           const prod = db.products.find((p) => p.id === item.productId);
           const sz = prod?.sizes.find((s) => s.size === item.size);
-          if (sz) sz.stock += item.quantity;
+          if (sz) sz.stock += item.stockDeducted ?? item.quantity;
+        }
+      }
+
+      // Reopening a cancelled order takes its pieces back out of stock.
+      if (prevStatus === 'Cancelled') {
+        for (const item of order.items) {
+          const prod = db.products.find((p) => p.id === item.productId);
+          const sz = prod?.sizes.find((s) => s.size === item.size);
+          if (!sz || sz.stock < item.quantity) {
+            throw new Error(
+              `Cannot reopen: ${item.title} (${item.size}) has only ${Math.max(0, sz?.stock ?? 0)} in stock.`
+            );
+          }
+          sz.stock -= item.quantity;
+          item.stockDeducted = item.quantity;
         }
       }
 
@@ -423,9 +490,12 @@ export async function updateReturnRequest(
 }
 
 export async function createReturnRequest(
-  payload: Omit<ReturnExchangeRequest, 'id' | 'createdAt' | 'restocked' | 'status'>
+  payload: Omit<ReturnExchangeRequest, 'id' | 'createdAt' | 'restocked' | 'status'>,
+  /** Throws to refuse the request; runs inside the write so duplicates cannot slip through. */
+  assertAllowed?: (db: KalaDatabase) => void
 ): Promise<ReturnExchangeRequest> {
   return mutateDb((db) => {
+    assertAllowed?.(db);
     const created: ReturnExchangeRequest = {
       orderId: sanitizeText(payload.orderId, 64),
       orderNumber: sanitizeText(payload.orderNumber, 40).toUpperCase(),

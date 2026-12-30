@@ -57,3 +57,10 @@
     background: #FFFFFF !important;
   }
 }
+
+/* Form fields need a visible edge (3:1 contrast). */
+input:not([type='radio']):not([type='checkbox']):not(:focus),
+select:not(:focus),
+textarea:not(:focus) {
+  border-color: #8F877C;
+}

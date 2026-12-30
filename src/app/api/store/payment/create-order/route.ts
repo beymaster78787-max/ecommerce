@@ -1,17 +1,10 @@
-import crypto from 'crypto';
 import { NextResponse } from 'next/server';
-import { getDb } from '@/lib/db';
-import {
-  CartLineInput,
-  computeServerOrderQuote,
-  createQuoteBindingToken,
-  createRazorpayOrderOnGateway,
-  getRazorpayConfig,
-} from '@/lib/razorpay';
-import { PaymentMode } from '@/lib/types';
+import { buildCheckoutDraft, CreateOrderInput, getDb, savePendingCheckout } from '@/lib/db';
+import { createRazorpayOrderOnGateway, getRazorpayConfig } from '@/lib/razorpay';
 import {
   checkRateLimit,
   getClientIp,
+  validateDeliveryAddress,
   verifySameOrigin,
 } from '@/lib/security';
 
@@ -30,11 +23,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const body = (await request.json()) as {
-      items: CartLineInput[];
-      paymentMode: PaymentMode;
-      couponCode?: string;
-    };
+    const body = (await request.json()) as CreateOrderInput;
 
     if (
       body.paymentMode !== 'UPI' &&
@@ -47,71 +36,46 @@ export async function POST(request: Request) {
       );
     }
 
-    const db = await getDb();
-    const quote = computeServerOrderQuote(
-      db,
-      body.items,
-      body.paymentMode,
-      body.couponCode
-    );
+    const addressError = validateDeliveryAddress(body.address);
+    if (addressError) {
+      return NextResponse.json({ error: addressError }, { status: 400 });
+    }
 
+    const db = await getDb();
     const rzp = getRazorpayConfig(
       db.settings.shippingAndPayments.razorpayKeyIdPlaceholder
     );
-
-    // 1. Live / Test Razorpay API Mode when keys are configured
-    if (rzp.isConfigured) {
-      const receipt = `ks_rcpt_${Date.now()}`;
-      const gatewayOrder = await createRazorpayOrderOnGateway({
-        keyId: rzp.keyId,
-        keySecret: rzp.keySecret,
-        amountPaise: quote.amountPaise,
-        receipt,
-        notes: {
-          store: db.settings.storeName,
-          mode: body.paymentMode,
-        },
-      });
-
-      const quoteToken = createQuoteBindingToken({
-        razorpayOrderId: gatewayOrder.id,
-        amountPaise: quote.amountPaise,
-        itemsDigest: quote.itemsDigest,
-      });
-
-      return NextResponse.json({
-        ok: true,
-        gatewayType: 'razorpay',
-        keyId: rzp.keyId,
-        razorpayOrderId: gatewayOrder.id,
-        amountPaise: gatewayOrder.amount,
-        amountInr: quote.total,
-        currency: gatewayOrder.currency,
-        storeName: db.settings.storeName,
-        quoteToken,
-      });
+    if (!rzp.isConfigured) {
+      return NextResponse.json(
+        { error: 'Online payment is currently unavailable. Please choose Cash on Delivery.' },
+        { status: 503 }
+      );
     }
 
-    // 2. Built-in Interactive Kala Studio Payment Gateway Mode (works out of the box!)
-    const builtinOrderId = `order_ks_${Date.now()}_${crypto
-      .randomBytes(5)
-      .toString('hex')}`;
-    const quoteToken = createQuoteBindingToken({
-      razorpayOrderId: builtinOrderId,
-      amountPaise: quote.amountPaise,
-      itemsDigest: quote.itemsDigest,
+    const draft = buildCheckoutDraft(db, body);
+    const gatewayOrder = await createRazorpayOrderOnGateway({
+      keyId: rzp.keyId,
+      keySecret: rzp.keySecret,
+      amountPaise: draft.amountPaise,
+      receipt: `ks_rcpt_${Date.now()}`,
+      notes: {
+        store: db.settings.storeName,
+        mode: body.paymentMode,
+      },
+    });
+
+    await savePendingCheckout({
+      ...draft,
+      razorpayOrderId: gatewayOrder.id,
+      createdAt: new Date().toISOString(),
     });
 
     return NextResponse.json({
       ok: true,
-      gatewayType: 'builtin',
-      razorpayOrderId: builtinOrderId,
-      amountPaise: quote.amountPaise,
-      amountInr: quote.total,
-      currency: 'INR',
-      storeName: db.settings.storeName,
-      merchantUpiId: db.settings.shippingAndPayments.merchantUpiId || '',
-      quoteToken,
+      keyId: rzp.keyId,
+      razorpayOrderId: gatewayOrder.id,
+      amountPaise: gatewayOrder.amount,
+      currency: gatewayOrder.currency,
     });
   } catch (err) {
     return NextResponse.json(

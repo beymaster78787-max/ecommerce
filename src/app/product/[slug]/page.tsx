@@ -35,7 +35,7 @@ export default async function ProductPage({
       <main className="flex-1">
         {/* Breadcrumb */}
         <div className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 lg:px-10">
-          <nav className="flex items-center gap-2 text-[11px] uppercase tracking-[0.14em] text-[#6A635B]">
+          <nav className="flex items-center gap-2 text-[12px] uppercase tracking-[0.14em] text-[#6A635B]">
             <Link href="/" className="hover:text-[#1F1D1B]">
               Home
             </Link>
@@ -62,7 +62,7 @@ export default async function ProductPage({
           <section className="mx-auto max-w-7xl border-t border-[#E5E0D8] px-4 py-16 sm:px-6 lg:px-10">
             <div className="flex items-end justify-between pb-6">
               <div>
-                <p className="text-[11px] uppercase tracking-[0.18em] text-[#6A635B]">
+                <p className="text-[12px] uppercase tracking-[0.18em] text-[#6A635B]">
                   Companion Pieces
                 </p>
                 <h2 className="mt-1 font-editorial text-3xl font-normal text-[#1F1D1B]">

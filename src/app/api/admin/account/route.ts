@@ -5,6 +5,7 @@ import {
   getEffectiveAdminEmail,
   hashPassword,
   isAdminAuthenticated,
+  revokeAllSessions,
   saveAdminCredentials,
   getEffectivePasswordHash,
   verifyAdminCredentials,
@@ -86,6 +87,7 @@ export async function PATCH(request: Request) {
     }
 
     saveAdminCredentials(finalEmail, finalHash);
+    revokeAllSessions();
 
     const res = NextResponse.json({ ok: true, email: finalEmail });
     res.cookies.set(ADMIN_COOKIE_NAME, createSessionToken(finalEmail), {

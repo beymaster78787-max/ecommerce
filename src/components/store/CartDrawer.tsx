@@ -37,7 +37,7 @@ export function CartDrawer({
         {/* Header */}
         <div className="flex items-center justify-between border-b border-[#E5E0D8] px-6 py-5">
           <div>
-            <p className="text-[11px] uppercase tracking-[0.18em] text-[#6A635B]">Your Bag</p>
+            <p className="text-[12px] uppercase tracking-[0.18em] text-[#6A635B]">Your Bag</p>
             <h2 className="font-editorial text-2xl font-normal text-[#1F1D1B]">
               {items.length === 0
                 ? 'Empty Bag'
@@ -115,7 +115,7 @@ export function CartDrawer({
                         className="h-full w-full object-cover"
                       />
                     ) : (
-                      <span className="text-[10px] text-[#6A635B]">No photo</span>
+                      <span className="text-[12px] text-[#6A635B]">No photo</span>
                     )}
                   </Link>
 
@@ -192,7 +192,7 @@ export function CartDrawer({
                 {formatINR(subtotal, currencySymbol)}
               </span>
             </div>
-            <p className="mt-1 text-[11px] text-[#6A635B]">
+            <p className="mt-1 text-[12px] text-[#6A635B]">
               Shipping & promo codes calculated at checkout.
             </p>
 

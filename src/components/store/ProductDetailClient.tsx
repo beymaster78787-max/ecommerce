@@ -30,7 +30,12 @@ export function ProductDetailClient({ product, settings }: ProductDetailClientPr
   // Build deduplicated list of color options inside this same dress
   // Primary color always comes first with product.images; extra colors use their own images or fall back to product.images.
   const colorOptions = React.useMemo(() => {
-    const list: Array<{ name: string; hex: string; images: Product['images'] }> = [];
+    const list: Array<{
+      name: string;
+      hex: string;
+      images: Product['images'];
+      sharesPhotos?: boolean;
+    }> = [];
     if (product.primaryColorName) {
       list.push({
         name: product.primaryColorName,
@@ -48,6 +53,7 @@ export function ProductDetailClient({ product, settings }: ProductDetailClientPr
           sw.images && sw.images.some((i) => i.url)
             ? sw.images.filter((i) => i.url)
             : product.images,
+        sharesPhotos: !sw.images?.some((i) => i.url),
       });
     }
     if (list.length === 0) {
@@ -56,11 +62,13 @@ export function ProductDetailClient({ product, settings }: ProductDetailClientPr
     return list;
   }, [product]);
 
-  const firstAvailableSize =
-    product.sizes.find((s) => s.stock > 0)?.size || product.sizes[0]?.size || 'M';
+  const allSoldOut = product.sizes.every((s) => s.stock <= 0);
 
   const [selectedColorIdx, setSelectedColorIdx] = useState(0);
-  const [selectedSize, setSelectedSize] = useState<SizeCode>(firstAvailableSize);
+  const [selectedSize, setSelectedSize] = useState<SizeCode | ''>(
+    // Shoppers pick their own size; only a one-size dress is chosen for them.
+    product.sizes.length === 1 ? product.sizes[0].size : ''
+  );
   const [mobileImageIdx, setMobileImageIdx] = useState(0);
   const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
   const [addedFeedback, setAddedFeedback] = useState(false);
@@ -159,7 +167,7 @@ export function ProductDetailClient({ product, settings }: ProductDetailClientPr
               )}
             </div>
             {displayImages[mobileImageIdx]?.label && (
-              <p className="mt-2 text-[11px] italic text-[#6A635B]">
+              <p className="mt-2 text-[12px] italic text-[#6A635B]">
                 0{mobileImageIdx + 1} — {displayImages[mobileImageIdx].label}
               </p>
             )}
@@ -201,7 +209,7 @@ export function ProductDetailClient({ product, settings }: ProductDetailClientPr
                         className="w-full object-cover"
                       />
                     </div>
-                    <figcaption className="mt-2 flex items-center justify-between text-[11px] text-[#6A635B]">
+                    <figcaption className="mt-2 flex items-center justify-between text-[12px] text-[#6A635B]">
                       <span className="italic">{img.label}</span>
                       <span className="uppercase tracking-[0.14em]">
                         Frame 0{index + 1} / 0{arr.length}
@@ -219,7 +227,7 @@ export function ProductDetailClient({ product, settings }: ProductDetailClientPr
             <div className="border-b border-[#E5E0D8] pb-5">
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <p className="text-[11px] uppercase tracking-[0.18em] text-[#6A635B]">
+                  <p className="text-[12px] uppercase tracking-[0.18em] text-[#6A635B]">
                     {product.silhouette} · {product.fabricCategory}
                   </p>
                   <h1 className="mt-1.5 font-editorial text-3xl font-normal text-[#1F1D1B] sm:text-4xl">
@@ -249,6 +257,11 @@ export function ProductDetailClient({ product, settings }: ProductDetailClientPr
               <p className="text-xs text-[#6A635B]">
                 Shade: <strong className="font-medium text-[#1F1D1B]">{activeColor.name}</strong>
               </p>
+              {activeColor.sharesPhotos && colorOptions[0].name !== activeColor.name && (
+                <p className="mt-1 text-xs text-[#6A635B]">
+                  Photos show this dress in {colorOptions[0].name}.
+                </p>
+              )}
               <div className="mt-2.5 flex flex-wrap items-center gap-2.5">
                 {colorOptions.map((col, idx) => {
                   const isCurrent = idx === selectedColorIdx;
@@ -301,6 +314,7 @@ export function ProductDetailClient({ product, settings }: ProductDetailClientPr
                       key={sz.size}
                       type="button"
                       disabled={out}
+                      aria-pressed={active}
                       onClick={() => setSelectedSize(sz.size)}
                       className={`relative rounded-[2px] border py-3 text-xs font-medium tracking-wider transition-colors ${
                         out
@@ -318,7 +332,11 @@ export function ProductDetailClient({ product, settings }: ProductDetailClientPr
 
               {/* Low-stock indicator */}
               <div className="mt-2 min-h-[18px] text-xs">
-                {currentStock === 0 ? (
+                {!selectedSize ? (
+                  <span className="text-[#6A635B]">
+                    {allSoldOut ? 'All sizes are currently sold out.' : 'Choose your size.'}
+                  </span>
+                ) : currentStock === 0 ? (
                   <span className="text-[#6A635B]">
                     Size {selectedSize} is currently sold out in this loom batch.
                   </span>
@@ -352,6 +370,10 @@ export function ProductDetailClient({ product, settings }: ProductDetailClientPr
                     <Check className="h-4 w-4" />
                     <span>Added to Bag</span>
                   </>
+                ) : allSoldOut ? (
+                  <span>Sold Out</span>
+                ) : !selectedSize ? (
+                  <span>Select a Size</span>
                 ) : currentStock <= 0 ? (
                   <span>Out of Stock in {selectedSize}</span>
                 ) : (
@@ -387,12 +409,13 @@ export function ProductDetailClient({ product, settings }: ProductDetailClientPr
                   value={pincode}
                   onChange={(e) => setPincode(e.target.value.replace(/[^\d]/g, ''))}
                   placeholder="Enter 6-digit pincode"
+                  aria-label="Delivery pincode"
                   className="flex-1 rounded-[2px] border border-[#E5E0D8] bg-[#FAF8F5] px-3 py-2 text-xs text-[#1F1D1B] placeholder:text-[#6A635B] focus:border-[#8C4A32] focus:outline-none"
                 />
                 <button
                   type="submit"
                   disabled={pinLoading}
-                  className="rounded-[2px] border border-[#1F1D1B] bg-[#1F1D1B] px-4 py-2 text-[11px] uppercase tracking-[0.14em] text-[#FAF8F5] hover:bg-[#8C4A32] hover:border-[#8C4A32] transition-colors"
+                  className="rounded-[2px] border border-[#1F1D1B] bg-[#1F1D1B] px-4 py-2 text-[12px] uppercase tracking-[0.14em] text-[#FAF8F5] hover:bg-[#8C4A32] hover:border-[#8C4A32] transition-colors"
                 >
                   {pinLoading ? '...' : 'Check'}
                 </button>
@@ -524,7 +547,7 @@ export function ProductDetailClient({ product, settings }: ProductDetailClientPr
                   <div className="pb-5 text-xs space-y-4">
                     {/* Visual Fit Scale Bar */}
                     <div className="border border-[#E5E0D8] bg-[#F2EEE8]/70 p-3.5">
-                      <div className="flex justify-between text-[11px] text-[#6A635B] mb-2">
+                      <div className="flex justify-between text-[12px] text-[#6A635B] mb-2">
                         <span>Runs Small ({fit.runsSmallPct}%)</span>
                         <span className="font-medium text-[#1F1D1B]">
                           True to Size ({fit.trueToSizePct}%)
@@ -547,13 +570,13 @@ export function ProductDetailClient({ product, settings }: ProductDetailClientPr
                       <div className="space-y-3">
                         {product.buyerNotes.map((note) => (
                           <div key={note.id} className="border-b border-[#E5E0D8] pb-3 last:border-b-0">
-                            <div className="flex items-center justify-between text-[11px]">
+                            <div className="flex items-center justify-between text-[12px]">
                               <span className="font-medium text-[#1F1D1B]">
                                 {note.author} · {note.city}
                               </span>
                               <span className="text-[#8C4A32]">{note.fitVerdict}</span>
                             </div>
-                            <p className="mt-0.5 text-[11px] text-[#6A635B]">
+                            <p className="mt-0.5 text-[12px] text-[#6A635B]">
                               Height {note.height} · Purchased Size {note.sizeBought}
                             </p>
                             <p className="mt-1.5 text-xs leading-relaxed text-[#1F1D1B]/90">

@@ -2,8 +2,12 @@ import React from 'react';
 import Link from 'next/link';
 import { StoreSettings } from '@/lib/types';
 import { buildWhatsAppUrl } from '@/lib/format';
+import { getRazorpayConfig } from '@/lib/razorpay';
 
 export function StoreFooter({ settings }: { settings: StoreSettings }) {
+  const onlinePayments = getRazorpayConfig(
+    settings.shippingAndPayments.razorpayKeyIdPlaceholder
+  ).isConfigured;
   const hasWhatsApp = Boolean(settings.whatsappNumber.trim());
   const waUrl = hasWhatsApp
     ? buildWhatsAppUrl(
@@ -63,7 +67,7 @@ export function StoreFooter({ settings }: { settings: StoreSettings }) {
           </div>
 
           <div className="md:col-span-2">
-            <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-[#6A635B]">
+            <p className="text-[12px] font-medium uppercase tracking-[0.16em] text-[#6A635B]">
               Shop
             </p>
             <ul className="mt-4 space-y-2.5 text-xs text-[#1F1D1B]">
@@ -94,7 +98,7 @@ export function StoreFooter({ settings }: { settings: StoreSettings }) {
           </div>
 
           <div className="md:col-span-3">
-            <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-[#6A635B]">
+            <p className="text-[12px] font-medium uppercase tracking-[0.16em] text-[#6A635B]">
               Information
             </p>
             <ul className="mt-4 space-y-2.5 text-xs text-[#1F1D1B]">
@@ -114,8 +118,23 @@ export function StoreFooter({ settings }: { settings: StoreSettings }) {
                 </Link>
               </li>
               <li>
+                <Link href="/track-order" className="hover:text-[#8C4A32]">
+                  Track Order
+                </Link>
+              </li>
+              <li>
                 <Link href="/contact" className="hover:text-[#8C4A32]">
                   Contact
+                </Link>
+              </li>
+              <li>
+                <Link href="/privacy" className="hover:text-[#8C4A32]">
+                  Privacy Policy
+                </Link>
+              </li>
+              <li>
+                <Link href="/terms" className="hover:text-[#8C4A32]">
+                  Terms of Sale
                 </Link>
               </li>
             </ul>
@@ -123,7 +142,7 @@ export function StoreFooter({ settings }: { settings: StoreSettings }) {
 
           {(settings.dispatchHoursNote || settings.instagramHandle) && (
             <div className="md:col-span-2">
-              <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-[#6A635B]">
+              <p className="text-[12px] font-medium uppercase tracking-[0.16em] text-[#6A635B]">
                 Studio
               </p>
               {settings.dispatchHoursNote && (
@@ -138,15 +157,15 @@ export function StoreFooter({ settings }: { settings: StoreSettings }) {
           )}
         </div>
 
-        <div className="mt-14 flex flex-col items-start justify-between gap-3 border-t border-[#E5E0D8] pt-6 text-[11px] text-[#6A635B] sm:flex-row sm:items-center">
+        <div className="mt-14 flex flex-col items-start justify-between gap-3 border-t border-[#E5E0D8] pt-6 text-[12px] text-[#6A635B] sm:flex-row sm:items-center">
           <p>
             © {new Date().getFullYear()} {settings.storeName}.
             {footer?.bottomNote ? ` ${footer.bottomNote}` : ''}
           </p>
           <p>
             {[
-              settings.shippingAndPayments.upiEnabled ? 'UPI' : '',
-              settings.shippingAndPayments.cardEnabled ? 'Cards' : '',
+              onlinePayments && settings.shippingAndPayments.upiEnabled ? 'UPI' : '',
+              onlinePayments && settings.shippingAndPayments.cardEnabled ? 'Cards' : '',
               settings.shippingAndPayments.codEnabled ? 'Cash on Delivery' : '',
             ]
               .filter(Boolean)

@@ -1,7 +1,8 @@
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { isAdminAuthenticated } from '@/lib/auth';
-import { updateOrder, UpdateOrderPatch } from '@/lib/db';
+import { getDb, updateOrder, UpdateOrderPatch } from '@/lib/db';
+import { sendOrderShippedEmail } from '@/lib/email';
 import { isSafeHttpOrRelativeUrl, verifySameOrigin } from '@/lib/security';
 
 export async function PATCH(request: Request) {
@@ -22,9 +23,14 @@ export async function PATCH(request: Request) {
         { status: 400 }
       );
     }
+    const { orders, settings } = await getDb();
+    const alreadyShipped = orders.find((o) => o.id === body.orderId)?.tracking.shippedAt;
     const updated = await updateOrder(body.orderId, body);
     if (!updated) {
       return NextResponse.json({ error: 'Order not found' }, { status: 404 });
+    }
+    if (updated.tracking.shippedAt && !alreadyShipped) {
+      after(() => sendOrderShippedEmail(updated, settings));
     }
     revalidatePath('/', 'layout');
     return NextResponse.json({ ok: true, order: updated });

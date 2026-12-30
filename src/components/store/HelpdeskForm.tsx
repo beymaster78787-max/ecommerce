@@ -86,10 +86,11 @@ export function HelpdeskForm() {
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
-          <label className="block text-[11px] uppercase tracking-wider text-[#6A635B] mb-1">
+          <label htmlFor="helpdesk-your-name" className="block text-[12px] uppercase tracking-wider text-[#6A635B] mb-1">
             Your Name *
           </label>
           <input
+            id="helpdesk-your-name"
             type="text"
             required
             maxLength={120}
@@ -101,10 +102,11 @@ export function HelpdeskForm() {
         </div>
 
         <div>
-          <label className="block text-[11px] uppercase tracking-wider text-[#6A635B] mb-1">
+          <label htmlFor="helpdesk-order-number" className="block text-[12px] uppercase tracking-wider text-[#6A635B] mb-1">
             Order Number (Optional)
           </label>
           <input
+            id="helpdesk-order-number"
             type="text"
             maxLength={40}
             value={orderNumber}
@@ -115,10 +117,11 @@ export function HelpdeskForm() {
         </div>
 
         <div>
-          <label className="block text-[11px] uppercase tracking-wider text-[#6A635B] mb-1">
+          <label htmlFor="helpdesk-email-address" className="block text-[12px] uppercase tracking-wider text-[#6A635B] mb-1">
             Email Address
           </label>
           <input
+            id="helpdesk-email-address"
             type="email"
             maxLength={160}
             value={email}
@@ -129,10 +132,11 @@ export function HelpdeskForm() {
         </div>
 
         <div>
-          <label className="block text-[11px] uppercase tracking-wider text-[#6A635B] mb-1">
+          <label htmlFor="helpdesk-phone-whatsapp" className="block text-[12px] uppercase tracking-wider text-[#6A635B] mb-1">
             Phone / WhatsApp
           </label>
           <input
+            id="helpdesk-phone-whatsapp"
             type="tel"
             maxLength={24}
             value={phone}
@@ -143,10 +147,11 @@ export function HelpdeskForm() {
         </div>
 
         <div className="sm:col-span-2">
-          <label className="block text-[11px] uppercase tracking-wider text-[#6A635B] mb-1">
+          <label htmlFor="helpdesk-subject" className="block text-[12px] uppercase tracking-wider text-[#6A635B] mb-1">
             Subject *
           </label>
           <input
+            id="helpdesk-subject"
             type="text"
             required
             maxLength={160}
@@ -158,10 +163,11 @@ export function HelpdeskForm() {
         </div>
 
         <div className="sm:col-span-2">
-          <label className="block text-[11px] uppercase tracking-wider text-[#6A635B] mb-1">
+          <label htmlFor="helpdesk-message" className="block text-[12px] uppercase tracking-wider text-[#6A635B] mb-1">
             Message *
           </label>
           <textarea
+            id="helpdesk-message"
             rows={4}
             required
             maxLength={1500}

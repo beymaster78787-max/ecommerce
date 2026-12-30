@@ -17,7 +17,7 @@ export default async function ShippingAndReturnsPage() {
       <StoreHeader settings={settings} products={activeProducts} />
 
       <main className="flex-1 mx-auto max-w-4xl px-4 py-16 sm:px-6 lg:px-10">
-        <p className="text-[11px] uppercase tracking-[0.2em] text-[#8C4A32]">{page.eyebrow}</p>
+        <p className="text-[12px] uppercase tracking-[0.2em] text-[#8C4A32]">{page.eyebrow}</p>
         <h1 className="mt-3 font-editorial text-4xl font-normal text-[#1F1D1B] sm:text-5xl">
           {page.title}
         </h1>

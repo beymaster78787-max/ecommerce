@@ -35,7 +35,7 @@ export function SizeGuideModal({
       <div className="relative z-10 flex h-full w-full max-w-xl flex-col border-l border-[#E5E0D8] bg-[#FAF8F5] p-6 sm:p-8 overflow-y-auto">
         <div className="flex items-start justify-between border-b border-[#E5E0D8] pb-5">
           <div>
-            <p className="text-[11px] uppercase tracking-[0.16em] text-[#6A635B]">
+            <p className="text-[12px] uppercase tracking-[0.16em] text-[#6A635B]">
               Kala Studio Pattern Block
             </p>
             <h3 className="font-editorial text-3xl text-[#1F1D1B]">Size & Fit Guide</h3>
@@ -81,7 +81,7 @@ export function SizeGuideModal({
         {/* Chart Table */}
         <div className="mt-4 overflow-x-auto border border-[#E5E0D8]">
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-[#E5E0D8] bg-[#F2EEE8] text-[11px] uppercase tracking-[0.1em] text-[#6A635B]">
+            <thead className="border-b border-[#E5E0D8] bg-[#F2EEE8] text-[12px] uppercase tracking-[0.1em] text-[#6A635B]">
               <tr>
                 <th className="px-3.5 py-3 font-medium">Size</th>
                 <th className="px-3.5 py-3 font-medium">Ref</th>

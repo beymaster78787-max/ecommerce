@@ -109,7 +109,7 @@ export function ProductCard({
             </div>
           )}
           {product.isNew && (
-            <span className="absolute left-3 top-3 bg-[#FAF8F5]/95 px-2.5 py-1 text-[10px] uppercase tracking-[0.16em] text-[#1F1D1B]">
+            <span className="absolute left-3 top-3 bg-[#FAF8F5]/95 px-2.5 py-1 text-[12px] uppercase tracking-[0.16em] text-[#1F1D1B]">
               New
             </span>
           )}
@@ -145,7 +145,7 @@ export function ProductCard({
                   />
                 );
               })}
-              <span className="ml-1 text-[11px] text-[#6A635B]">{activeColor.name}</span>
+              <span className="ml-1 text-[12px] text-[#6A635B]">{activeColor.name}</span>
             </div>
           </div>
 
@@ -170,7 +170,7 @@ export function ProductCard({
                       ? `${sz.size} — Sold out`
                       : `Quick add size ${sz.size} (${sz.stock} left)`
                   }
-                  className={`px-2 py-0.5 text-[10px] tracking-[0.08em] border transition-colors ${
+                  className={`px-2 py-0.5 text-[12px] tracking-[0.08em] border transition-colors ${
                     sz.stock <= 0
                       ? 'border-transparent text-[#6A635B]/40 line-through cursor-not-allowed'
                       : 'border-[#E5E0D8] text-[#1F1D1B] hover:border-[#8C4A32] hover:bg-[#8C4A32] hover:text-[#FAF8F5]'
@@ -211,7 +211,7 @@ export function ProductCard({
         </Link>
 
         {product.isNew && (
-          <span className="pointer-events-none absolute left-2.5 top-2.5 bg-[#FAF8F5]/92 px-2 py-0.5 text-[10px] uppercase tracking-[0.14em] text-[#1F1D1B]">
+          <span className="pointer-events-none absolute left-2.5 top-2.5 bg-[#FAF8F5]/92 px-2 py-0.5 text-[12px] uppercase tracking-[0.14em] text-[#1F1D1B]">
             New
           </span>
         )}
@@ -226,7 +226,7 @@ export function ProductCard({
                 disabled={sz.stock <= 0}
                 onClick={(e) => handleQuickAdd(e, sz)}
                 title={sz.stock <= 0 ? 'Sold out' : `Quick add ${sz.size}`}
-                className={`flex-1 py-1 text-[10px] font-medium tracking-wider transition-colors ${
+                className={`flex-1 py-1 text-[12px] font-medium tracking-wider transition-colors ${
                   sz.stock <= 0
                     ? 'text-[#6A635B]/35 line-through cursor-not-allowed'
                     : 'text-[#1F1D1B] hover:bg-[#8C4A32] hover:text-[#FAF8F5]'
@@ -253,7 +253,7 @@ export function ProductCard({
           </span>
         </div>
 
-        <p className="mt-0.5 text-[11px] text-[#6A635B] truncate">
+        <p className="mt-0.5 text-[12px] text-[#6A635B] truncate">
           {activeColor.name}
           {product.subtitle ? ` · ${product.subtitle}` : ''}
         </p>
@@ -279,7 +279,7 @@ export function ProductCard({
             })}
           </div>
 
-          <div className="flex items-center gap-1.5 text-[10px] tracking-wider text-[#6A635B]">
+          <div className="flex items-center gap-1.5 text-[12px] tracking-wider text-[#6A635B]">
             {product.sizes.map((sz) => (
               <span
                 key={sz.size}

@@ -16,7 +16,6 @@ export interface ComputedOrderQuote {
   codFee: number;
   total: number;
   amountPaise: number;
-  itemsDigest: string;
 }
 
 export function getRazorpayConfig(settingsKeyId?: string) {
@@ -33,18 +32,6 @@ export function getRazorpayConfig(settingsKeyId?: string) {
   };
 }
 
-export function computeItemsDigest(
-  items: CartLineInput[],
-  couponCode?: string
-): string {
-  const canonical = [...items]
-    .map((i) => `${i.productId}:${(i.colorName || '').trim().toLowerCase()}:${i.size}:${i.quantity}`)
-    .sort()
-    .join('|');
-  const payload = `${canonical}::${(couponCode || '').trim().toUpperCase()}`;
-  return crypto.createHash('sha256').update(payload).digest('hex');
-}
-
 export function computeServerOrderQuote(
   db: KalaDatabase,
   items: CartLineInput[],
@@ -56,6 +43,8 @@ export function computeServerOrderQuote(
   }
 
   let subtotal = 0;
+  // Colours of a dress share one stock count per size, so add up every line for that size.
+  const requestedBySize = new Map<string, number>();
 
   for (const item of items) {
     if (
@@ -75,9 +64,12 @@ export function computeServerOrderQuote(
     }
 
     const sizeEntry = product.sizes.find((s) => s.size === item.size);
-    if (!sizeEntry || sizeEntry.stock < item.quantity) {
+    const stockKey = JSON.stringify([item.productId, item.size]);
+    const requested = (requestedBySize.get(stockKey) || 0) + item.quantity;
+    requestedBySize.set(stockKey, requested);
+    if (!sizeEntry || sizeEntry.stock < requested) {
       throw new Error(
-        `${product.title} (${item.size}) only has ${sizeEntry?.stock ?? 0} piece(s) left in stock.`
+        `${product.title} (${item.size}) only has ${Math.max(0, sizeEntry?.stock ?? 0)} piece(s) left in stock.`
       );
     }
 
@@ -144,71 +136,7 @@ export function computeServerOrderQuote(
     codFee,
     total,
     amountPaise,
-    itemsDigest: computeItemsDigest(items, appliedCouponCode),
   };
-}
-
-function getSigningSecret(): string {
-  const secret = process.env.ADMIN_SESSION_SECRET;
-  if (!secret || secret.length < 32) {
-    throw new Error('Server signing secret is not properly configured.');
-  }
-  return secret;
-}
-
-export function createQuoteBindingToken(params: {
-  razorpayOrderId: string;
-  amountPaise: number;
-  itemsDigest: string;
-}): string {
-  const payload = JSON.stringify({
-    oid: params.razorpayOrderId,
-    amt: params.amountPaise,
-    dig: params.itemsDigest,
-    exp: Date.now() + 1000 * 60 * 45, // 45-minute checkout window
-  });
-  const encoded = Buffer.from(payload).toString('base64url');
-  const sig = crypto
-    .createHmac('sha256', getSigningSecret())
-    .update(encoded)
-    .digest('base64url');
-  return `${encoded}.${sig}`;
-}
-
-export function verifyQuoteBindingToken(
-  token: string,
-  expected: { razorpayOrderId: string; amountPaise: number; itemsDigest: string }
-): boolean {
-  if (!token || !token.includes('.')) return false;
-  const [encoded, sig] = token.split('.');
-  if (!encoded || !sig) return false;
-
-  const expectedSig = crypto
-    .createHmac('sha256', getSigningSecret())
-    .update(encoded)
-    .digest('base64url');
-  const sigBuf = Buffer.from(sig);
-  const expBuf = Buffer.from(expectedSig);
-  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
-    return false;
-  }
-
-  try {
-    const parsed = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as {
-      oid: string;
-      amt: number;
-      dig: string;
-      exp: number;
-    };
-    if (Date.now() > parsed.exp) return false;
-    return (
-      parsed.oid === expected.razorpayOrderId &&
-      parsed.amt === expected.amountPaise &&
-      parsed.dig === expected.itemsDigest
-    );
-  } catch {
-    return false;
-  }
 }
 
 export async function createRazorpayOrderOnGateway(params: {
@@ -273,39 +201,6 @@ export function verifyRazorpayPaymentSignature(params: {
     .update(message)
     .digest('hex');
 
-  const sigBuf = Buffer.from(params.razorpaySignature, 'utf8');
-  const expBuf = Buffer.from(expectedHex, 'utf8');
-  if (sigBuf.length !== expBuf.length) return false;
-  return crypto.timingSafeEqual(sigBuf, expBuf);
-}
-
-export function signBuiltinGatewayPayment(
-  gatewayOrderId: string,
-  gatewayPaymentId: string
-): string {
-  const message = `builtin:${gatewayOrderId}|${gatewayPaymentId}`;
-  return crypto
-    .createHmac('sha256', getSigningSecret())
-    .update(message)
-    .digest('hex');
-}
-
-export function verifyBuiltinGatewayPayment(params: {
-  razorpayOrderId: string;
-  razorpayPaymentId: string;
-  razorpaySignature: string;
-}): boolean {
-  if (
-    !params.razorpayOrderId ||
-    !params.razorpayPaymentId ||
-    !params.razorpaySignature
-  ) {
-    return false;
-  }
-  const expectedHex = signBuiltinGatewayPayment(
-    params.razorpayOrderId,
-    params.razorpayPaymentId
-  );
   const sigBuf = Buffer.from(params.razorpaySignature, 'utf8');
   const expBuf = Buffer.from(expectedHex, 'utf8');
   if (sigBuf.length !== expBuf.length) return false;

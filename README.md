@@ -21,4 +21,5 @@ All credentials and payment secrets live strictly server-side in `.env.local` (e
 - `ADMIN_SESSION_SECRET` — 384-bit HMAC-SHA256 session & payment-quote signing secret
 - `RAZORPAY_KEY_ID` — Razorpay Public Key ID (`rzp_test_...` or `rzp_live_...`)
 - `RAZORPAY_KEY_SECRET` — Razorpay Secret Key (server-only, verifies payment signatures)
-- `RAZORPAY_WEBHOOK_SECRET` — Optional Razorpay Webhook Secret for `/api/store/payment/webhook`
+- `RAZORPAY_WEBHOOK_SECRET` — Razorpay Webhook Secret for `/api/store/payment/webhook` (required: creates the order when a customer pays but closes the browser)
+- `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM` — SMTP account for order confirmation and dispatch emails (no emails are sent when empty)

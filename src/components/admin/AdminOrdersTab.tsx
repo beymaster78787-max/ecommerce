@@ -139,6 +139,10 @@ export function AdminOrdersTab({
         await onRefresh();
         setSavedToast(toastMsg);
         setTimeout(() => setSavedToast(''), 2200);
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setSavedToast(data.error || 'Could not update order');
+        setTimeout(() => setSavedToast(''), 5000);
       }
     } finally {
       setSavingOrder(false);

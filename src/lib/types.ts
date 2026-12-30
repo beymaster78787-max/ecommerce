@@ -133,6 +133,8 @@ export interface OrderItem {
   price: number;
   quantity: number;
   thumbnail: string;
+  /** Pieces actually taken from stock; lower than quantity only if stock ran out during payment. */
+  stockDeducted?: number;
 }
 
 export interface DeliveryAddress {
@@ -173,6 +175,8 @@ export interface Order {
   paymentMode: PaymentMode;
   paymentStatus: PaymentStatus;
   paymentReferenceId: string;
+  /** Gateway order this payment belongs to (online orders only). */
+  razorpayOrderId?: string;
   fulfillmentStatus: FulfillmentStatus;
   subtotal: number;
   shippingFee: number;
@@ -182,6 +186,23 @@ export interface Order {
   total: number;
   tracking: ShippingTracking;
   timeline: OrderTimelineEvent[];
+}
+
+/** Checkout saved before payment opens, so a paid order can always be created from it. */
+export interface PendingCheckout {
+  razorpayOrderId: string;
+  createdAt: string;
+  amountPaise: number;
+  paymentMode: PaymentMode;
+  items: OrderItem[];
+  address: DeliveryAddress;
+  customerNote?: string;
+  subtotal: number;
+  shippingFee: number;
+  codFee: number;
+  discountCode?: string;
+  discountAmount: number;
+  total: number;
 }
 
 export type ReturnRequestType = 'Size Exchange' | 'Return';
@@ -389,4 +410,5 @@ export interface KalaDatabase {
   customers: Customer[];
   coupons: Coupon[];
   helpdeskTickets?: HelpdeskTicket[];
+  pendingCheckouts?: PendingCheckout[];
 }

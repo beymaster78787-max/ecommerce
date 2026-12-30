@@ -42,6 +42,8 @@ export default async function HomePage() {
                   alt={settings.hero.title || settings.storeName}
                   className="h-full w-full object-cover object-center"
                 />
+                {/* Phones only: the text sits over the brightest part of the photo there. */}
+                <div className="absolute inset-0 bg-gradient-to-t from-[#1F1D1B]/85 via-[#1F1D1B]/55 to-transparent sm:hidden" />
                 <div
                   className="absolute inset-0 bg-gradient-to-r from-[#1F1D1B]/90 via-[#1F1D1B]/40 to-transparent"
                   style={{
@@ -54,7 +56,7 @@ export default async function HomePage() {
             <div className="absolute inset-0 mx-auto flex max-w-7xl items-end px-4 pb-12 sm:items-center sm:px-6 sm:pb-0 lg:px-10">
               <div className={`max-w-lg ${settings.hero.image ? 'text-[#FAF8F5]' : 'text-[#1F1D1B]'}`}>
                 {settings.hero.eyebrow && (
-                  <p className="text-[11px] uppercase tracking-[0.22em] opacity-80">
+                  <p className="text-[12px] uppercase tracking-[0.22em] opacity-80">
                     {settings.hero.eyebrow}
                   </p>
                 )}
@@ -89,7 +91,7 @@ export default async function HomePage() {
           <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-10">
             <div className="flex items-end justify-between border-b border-[#E5E0D8] pb-4">
               <div>
-                <p className="text-[11px] uppercase tracking-[0.18em] text-[#6A635B]">
+                <p className="text-[12px] uppercase tracking-[0.18em] text-[#6A635B]">
                   Silhouettes
                 </p>
                 <h2 className="mt-1 font-editorial text-3xl font-normal text-[#1F1D1B]">
@@ -128,7 +130,7 @@ export default async function HomePage() {
                     <h3 className="font-editorial text-xl text-[#1F1D1B] group-hover:text-[#8C4A32] transition-colors">
                       {sil.label}
                     </h3>
-                    <span className="text-[10px] uppercase tracking-[0.14em] text-[#6A635B]">
+                    <span className="text-[12px] uppercase tracking-[0.14em] text-[#6A635B]">
                       Explore →
                     </span>
                   </div>
@@ -143,7 +145,7 @@ export default async function HomePage() {
         <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-10">
           <div className="flex items-end justify-between border-b border-[#E5E0D8] pb-4">
             <div>
-              <p className="text-[11px] uppercase tracking-[0.18em] text-[#6A635B]">Collection</p>
+              <p className="text-[12px] uppercase tracking-[0.18em] text-[#6A635B]">Collection</p>
               <h2 className="mt-1 font-editorial text-3xl font-normal text-[#1F1D1B]">
                 New Arrivals
               </h2>
@@ -196,7 +198,7 @@ export default async function HomePage() {
                     )}
                   </div>
                   {settings.brandStoryBlock.imageCaption && (
-                    <p className="mt-3 max-w-md text-[11px] italic text-[#6A635B]">
+                    <p className="mt-3 max-w-md text-[12px] italic text-[#6A635B]">
                       {settings.brandStoryBlock.imageCaption}
                     </p>
                   )}
@@ -204,7 +206,7 @@ export default async function HomePage() {
 
                 <div className="lg:col-span-5 lg:col-start-8">
                   {settings.brandStoryBlock.eyebrow && (
-                    <p className="text-[11px] uppercase tracking-[0.2em] text-[#8C4A32]">
+                    <p className="text-[12px] uppercase tracking-[0.2em] text-[#8C4A32]">
                       {settings.brandStoryBlock.eyebrow}
                     </p>
                   )}

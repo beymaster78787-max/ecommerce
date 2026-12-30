@@ -147,7 +147,7 @@ export function ShopClient({ products, settings }: ShopClientProps) {
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-10">
       {/* Editorial Header */}
       <div className="border-b border-[#E5E0D8] pb-8">
-        <p className="text-[11px] uppercase tracking-[0.2em] text-[#6A635B]">
+        <p className="text-[12px] uppercase tracking-[0.2em] text-[#6A635B]">
           {onlyNew ? 'New Arrivals' : 'Collection'}
         </p>
         <div className="mt-2 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
@@ -172,7 +172,7 @@ export function ShopClient({ products, settings }: ShopClientProps) {
               <button
                 type="button"
                 onClick={() => setViewMode('grid')}
-                className={`inline-flex items-center gap-1.5 px-3 py-2 text-[11px] uppercase tracking-[0.12em] transition-colors ${
+                className={`inline-flex items-center gap-1.5 px-3 py-2 text-[12px] uppercase tracking-[0.12em] transition-colors ${
                   viewMode === 'grid'
                     ? 'bg-[#1F1D1B] text-[#FAF8F5]'
                     : 'text-[#1F1D1B] hover:bg-[#FAF8F5]'
@@ -184,7 +184,7 @@ export function ShopClient({ products, settings }: ShopClientProps) {
               <button
                 type="button"
                 onClick={() => setViewMode('lookbook')}
-                className={`inline-flex items-center gap-1.5 px-3 py-2 text-[11px] uppercase tracking-[0.12em] transition-colors ${
+                className={`inline-flex items-center gap-1.5 px-3 py-2 text-[12px] uppercase tracking-[0.12em] transition-colors ${
                   viewMode === 'lookbook'
                     ? 'bg-[#1F1D1B] text-[#FAF8F5]'
                     : 'text-[#1F1D1B] hover:bg-[#FAF8F5]'
@@ -243,7 +243,7 @@ export function ShopClient({ products, settings }: ShopClientProps) {
         <div className="hidden lg:flex flex-wrap items-center gap-3">
           {/* Size (in-stock only) */}
           <div className="flex items-center gap-1 border border-[#E5E0D8] bg-[#FAF8F5] px-2.5 py-1">
-            <span className="mr-1.5 text-[11px] uppercase tracking-[0.12em] text-[#6A635B]">
+            <span className="mr-1.5 text-[12px] uppercase tracking-[0.12em] text-[#6A635B]">
               In-Stock Size:
             </span>
             {SIZES.map((sz) => (
@@ -251,7 +251,7 @@ export function ShopClient({ products, settings }: ShopClientProps) {
                 key={sz}
                 type="button"
                 onClick={() => setSelectedSize(selectedSize === sz ? '' : sz)}
-                className={`px-2 py-1 text-[11px] font-medium transition-colors ${
+                className={`px-2 py-1 text-[12px] font-medium transition-colors ${
                   selectedSize === sz
                     ? 'bg-[#8C4A32] text-[#FAF8F5]'
                     : 'text-[#1F1D1B] hover:bg-[#F2EEE8]'
@@ -309,7 +309,7 @@ export function ShopClient({ products, settings }: ShopClientProps) {
 
           {/* Color Swatches */}
           <div className="flex items-center gap-1.5 border border-[#E5E0D8] px-3 py-1.5">
-            <span className="text-[11px] uppercase tracking-[0.12em] text-[#6A635B] mr-1">
+            <span className="text-[12px] uppercase tracking-[0.12em] text-[#6A635B] mr-1">
               Shade:
             </span>
             {availableColors.map((col) => (
@@ -368,7 +368,7 @@ export function ShopClient({ products, settings }: ShopClientProps) {
           </p>
           <p className="mt-2 text-xs text-[#6A635B]">
             {products.length === 0
-              ? 'Add dresses and stock from the /admin dashboard.'
+              ? 'New dresses are coming soon.'
               : 'Try clearing a filter to see available pieces.'}
           </p>
           {activeFilterCount > 0 && (
@@ -424,7 +424,7 @@ export function ShopClient({ products, settings }: ShopClientProps) {
               </div>
 
               <div>
-                <p className="text-[11px] uppercase tracking-[0.15em] text-[#6A635B] mb-2.5">
+                <p className="text-[12px] uppercase tracking-[0.15em] text-[#6A635B] mb-2.5">
                   In-Stock Size Only
                 </p>
                 <div className="grid grid-cols-6 gap-1.5">
@@ -446,7 +446,7 @@ export function ShopClient({ products, settings }: ShopClientProps) {
               </div>
 
               <div>
-                <p className="text-[11px] uppercase tracking-[0.15em] text-[#6A635B] mb-2.5">
+                <p className="text-[12px] uppercase tracking-[0.15em] text-[#6A635B] mb-2.5">
                   Fabric
                 </p>
                 <div className="flex flex-wrap gap-2">
@@ -468,7 +468,7 @@ export function ShopClient({ products, settings }: ShopClientProps) {
               </div>
 
               <div>
-                <p className="text-[11px] uppercase tracking-[0.15em] text-[#6A635B] mb-2.5">
+                <p className="text-[12px] uppercase tracking-[0.15em] text-[#6A635B] mb-2.5">
                   Occasion
                 </p>
                 <div className="flex flex-wrap gap-2">
@@ -490,7 +490,7 @@ export function ShopClient({ products, settings }: ShopClientProps) {
               </div>
 
               <div>
-                <p className="text-[11px] uppercase tracking-[0.15em] text-[#6A635B] mb-2.5">
+                <p className="text-[12px] uppercase tracking-[0.15em] text-[#6A635B] mb-2.5">
                   Length
                 </p>
                 <div className="flex flex-wrap gap-2">
@@ -512,7 +512,7 @@ export function ShopClient({ products, settings }: ShopClientProps) {
               </div>
 
               <div>
-                <p className="text-[11px] uppercase tracking-[0.15em] text-[#6A635B] mb-2.5">
+                <p className="text-[12px] uppercase tracking-[0.15em] text-[#6A635B] mb-2.5">
                   Color Shade
                 </p>
                 <div className="flex flex-wrap gap-2.5">

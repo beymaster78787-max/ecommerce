@@ -1,5 +1,7 @@
-import { NextResponse } from 'next/server';
-import { mutateDb } from '@/lib/db';
+import { after, NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
+import { completePaidCheckout, getDb, mutateDb } from '@/lib/db';
+import { sendOrderPlacedEmails } from '@/lib/email';
 import {
   getRazorpayConfig,
   verifyRazorpayWebhookSignature,
@@ -35,13 +37,36 @@ export async function POST(request: Request) {
             id?: string;
             order_id?: string;
             status?: string;
+            amount?: number;
           };
         };
       };
     };
 
     const paymentId = event.payload?.payment?.entity?.id;
+    const razorpayOrderId = event.payload?.payment?.entity?.order_id;
     const eventType = event.event || '';
+
+    // Creates the order when the customer paid but their browser never reported back.
+    if (
+      paymentId &&
+      razorpayOrderId &&
+      (eventType === 'payment.captured' || eventType === 'order.paid')
+    ) {
+      const result = await completePaidCheckout({
+        razorpayOrderId,
+        razorpayPaymentId: paymentId,
+        paidPaise: Number(event.payload?.payment?.entity?.amount) || 0,
+        source: 'webhook',
+      });
+      if (!result) {
+        console.error(`Razorpay payment ${paymentId} has no saved checkout (${razorpayOrderId}).`);
+      } else if (result.created) {
+        const { order } = result;
+        after(async () => sendOrderPlacedEmails(order, (await getDb()).settings));
+        revalidatePath('/', 'layout');
+      }
+    }
 
     if (paymentId) {
       await mutateDb((db) => {
@@ -49,7 +74,7 @@ export async function POST(request: Request) {
         if (!order) return;
 
         const now = new Date().toISOString();
-        if (eventType === 'payment.captured' && order.paymentStatus !== 'Paid') {
+        if (eventType === 'payment.captured' && order.paymentStatus === 'Failed') {
           order.paymentStatus = 'Paid';
           order.timeline.push({
             status: order.fulfillmentStatus,
@@ -75,7 +100,9 @@ export async function POST(request: Request) {
     }
 
     return NextResponse.json({ ok: true });
-  } catch {
-    return NextResponse.json({ error: 'Invalid webhook payload.' }, { status: 400 });
+  } catch (err) {
+    // A non-2xx reply makes Razorpay retry the event.
+    console.error('Razorpay webhook failed:', err instanceof Error ? err.message : err);
+    return NextResponse.json({ error: 'Unable to process webhook.' }, { status: 500 });
   }
 }

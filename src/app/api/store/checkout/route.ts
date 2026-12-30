@@ -1,11 +1,11 @@
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
-import { createOrder, CreateOrderInput } from '@/lib/db';
+import { createOrder, CreateOrderInput, getDb } from '@/lib/db';
+import { sendOrderPlacedEmails } from '@/lib/email';
 import {
   checkRateLimit,
   getClientIp,
-  validateEmail,
-  validatePhone,
+  validateDeliveryAddress,
   verifySameOrigin,
 } from '@/lib/security';
 
@@ -25,40 +25,9 @@ export async function POST(request: Request) {
 
   try {
     const body = (await request.json()) as CreateOrderInput;
-    if (
-      !body.address?.fullName?.trim() ||
-      !body.address?.phone?.trim() ||
-      !body.address?.email?.trim() ||
-      !body.address?.pincode?.trim() ||
-      !body.address?.line1?.trim() ||
-      !body.address?.city?.trim() ||
-      !body.address?.state?.trim()
-    ) {
-      return NextResponse.json(
-        { error: 'Please complete all required delivery address fields.' },
-        { status: 400 }
-      );
-    }
-
-    if (!validateEmail(body.address.email.trim())) {
-      return NextResponse.json(
-        { error: 'Please enter a valid email address.' },
-        { status: 400 }
-      );
-    }
-
-    if (!validatePhone(body.address.phone.trim())) {
-      return NextResponse.json(
-        { error: 'Please enter a valid 10-digit mobile number.' },
-        { status: 400 }
-      );
-    }
-
-    if (!/^\d{6}$/.test(body.address.pincode.trim()) || body.address.pincode.trim().startsWith('0')) {
-      return NextResponse.json(
-        { error: 'Please enter a valid 6-digit Indian pincode.' },
-        { status: 400 }
-      );
+    const addressError = validateDeliveryAddress(body.address);
+    if (addressError) {
+      return NextResponse.json({ error: addressError }, { status: 400 });
     }
 
     if (!['UPI', 'Card', 'Netbanking / Other', 'COD'].includes(body.paymentMode)) {
@@ -68,7 +37,10 @@ export async function POST(request: Request) {
       );
     }
 
-    const order = await createOrder(body);
+    const { order, created } = await createOrder(body);
+    if (created) {
+      after(async () => sendOrderPlacedEmails(order, (await getDb()).settings));
+    }
     revalidatePath('/', 'layout');
     return NextResponse.json({ ok: true, order });
   } catch (err) {

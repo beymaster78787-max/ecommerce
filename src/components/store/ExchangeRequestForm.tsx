@@ -68,10 +68,11 @@ export function ExchangeRequestForm() {
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 text-xs">
         <div>
-          <label className="block text-[11px] uppercase tracking-[0.12em] text-[#6A635B] mb-1">
+          <label htmlFor="exchange-order-number" className="block text-[12px] uppercase tracking-[0.12em] text-[#6A635B] mb-1">
             Order Number *
           </label>
           <input
+            id="exchange-order-number"
             type="text"
             required
             value={orderNumber}
@@ -82,10 +83,11 @@ export function ExchangeRequestForm() {
         </div>
 
         <div>
-          <label className="block text-[11px] uppercase tracking-[0.12em] text-[#6A635B] mb-1">
+          <label htmlFor="exchange-request-type" className="block text-[12px] uppercase tracking-[0.12em] text-[#6A635B] mb-1">
             Request Type *
           </label>
           <select
+            id="exchange-request-type"
             value={type}
             onChange={(e) => setType(e.target.value as ReturnRequestType)}
             className="w-full border border-[#E5E0D8] bg-[#FAF8F5] px-3 py-2 focus:border-[#8C4A32] focus:outline-none"
@@ -96,10 +98,11 @@ export function ExchangeRequestForm() {
         </div>
 
         <div>
-          <label className="block text-[11px] uppercase tracking-[0.12em] text-[#6A635B] mb-1">
+          <label htmlFor="exchange-your-name" className="block text-[12px] uppercase tracking-[0.12em] text-[#6A635B] mb-1">
             Your Name *
           </label>
           <input
+            id="exchange-your-name"
             type="text"
             required
             value={customerName}
@@ -110,10 +113,11 @@ export function ExchangeRequestForm() {
         </div>
 
         <div>
-          <label className="block text-[11px] uppercase tracking-[0.12em] text-[#6A635B] mb-1">
+          <label htmlFor="exchange-phone-whatsapp" className="block text-[12px] uppercase tracking-[0.12em] text-[#6A635B] mb-1">
             Phone / WhatsApp *
           </label>
           <input
+            id="exchange-phone-whatsapp"
             type="tel"
             required
             value={customerPhone}
@@ -124,10 +128,11 @@ export function ExchangeRequestForm() {
         </div>
 
         <div className="sm:col-span-2">
-          <label className="block text-[11px] uppercase tracking-[0.12em] text-[#6A635B] mb-1">
+          <label htmlFor="exchange-dress-name" className="block text-[12px] uppercase tracking-[0.12em] text-[#6A635B] mb-1">
             Dress Name *
           </label>
           <input
+            id="exchange-dress-name"
             type="text"
             required
             value={itemTitle}
@@ -138,10 +143,11 @@ export function ExchangeRequestForm() {
         </div>
 
         <div>
-          <label className="block text-[11px] uppercase tracking-[0.12em] text-[#6A635B] mb-1">
+          <label htmlFor="exchange-ordered-size" className="block text-[12px] uppercase tracking-[0.12em] text-[#6A635B] mb-1">
             Ordered Size
           </label>
           <select
+            id="exchange-ordered-size"
             value={originalSize}
             onChange={(e) => setOriginalSize(e.target.value as SizeCode)}
             className="w-full border border-[#E5E0D8] bg-[#FAF8F5] px-3 py-2"
@@ -156,10 +162,11 @@ export function ExchangeRequestForm() {
 
         {type === 'Size Exchange' && (
           <div>
-            <label className="block text-[11px] uppercase tracking-[0.12em] text-[#6A635B] mb-1">
+            <label htmlFor="exchange-replacement-size-needed" className="block text-[12px] uppercase tracking-[0.12em] text-[#6A635B] mb-1">
               Replacement Size Needed
             </label>
             <select
+              id="exchange-replacement-size-needed"
               value={requestedSize}
               onChange={(e) => setRequestedSize(e.target.value as SizeCode)}
               className="w-full border border-[#E5E0D8] bg-[#FAF8F5] px-3 py-2"
@@ -174,10 +181,11 @@ export function ExchangeRequestForm() {
         )}
 
         <div className="sm:col-span-2">
-          <label className="block text-[11px] uppercase tracking-[0.12em] text-[#6A635B] mb-1">
+          <label htmlFor="exchange-fit-note-reason" className="block text-[12px] uppercase tracking-[0.12em] text-[#6A635B] mb-1">
             Fit Note / Reason *
           </label>
           <textarea
+            id="exchange-fit-note-reason"
             rows={2}
             required
             value={reason}

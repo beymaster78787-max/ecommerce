@@ -6,6 +6,7 @@ import { cookies } from 'next/headers';
 export const ADMIN_COOKIE_NAME = 'kala_admin_session';
 const SESSION_TTL_MS = 1000 * 60 * 60 * 12; // 12 hours
 const CREDS_PATH = path.join(process.cwd(), 'data', 'admin-credentials.json');
+const SESSIONS_PATH = path.join(process.cwd(), 'data', 'admin-sessions.json');
 
 function getSecret(): string {
   const secret = process.env.ADMIN_SESSION_SECRET;
@@ -110,6 +111,53 @@ export function createSessionToken(email: string): string {
   return `${encoded}.${sig}`;
 }
 
+interface SessionPayload {
+  sub: string;
+  iat: number;
+  exp: number;
+  jti: string;
+}
+
+interface RevokedSessions {
+  /** Sessions issued before this time are signed out (set when the password changes). */
+  validAfter: number;
+  /** Signed-out session ids, kept until the session would have expired anyway. */
+  revoked: Record<string, number>;
+}
+
+/** Throws if the file exists but is unreadable, so a damaged file cannot revive old sessions. */
+function readRevokedSessions(): RevokedSessions {
+  if (!fs.existsSync(SESSIONS_PATH)) return { validAfter: 0, revoked: {} };
+  return JSON.parse(fs.readFileSync(SESSIONS_PATH, 'utf8')) as RevokedSessions;
+}
+
+function writeRevokedSessions(next: RevokedSessions): void {
+  fs.mkdirSync(path.dirname(SESSIONS_PATH), { recursive: true });
+  const tmp = `${SESSIONS_PATH}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(next, null, 2), 'utf8');
+  fs.renameSync(tmp, SESSIONS_PATH);
+}
+
+/** Signs out one session on the server, so a copied cookie stops working too. */
+export function revokeSessionToken(token?: string): void {
+  if (!verifySessionToken(token).valid) return;
+  const payload = JSON.parse(
+    Buffer.from(token!.split('.')[0], 'base64url').toString('utf8')
+  ) as SessionPayload;
+  const state = readRevokedSessions();
+  const now = Date.now();
+  const revoked = Object.fromEntries(
+    Object.entries(state.revoked).filter(([, exp]) => exp > now)
+  );
+  revoked[payload.jti] = payload.exp;
+  writeRevokedSessions({ ...state, revoked });
+}
+
+/** Signs out every session issued so far. */
+export function revokeAllSessions(): void {
+  writeRevokedSessions({ validAfter: Date.now(), revoked: {} });
+}
+
 export function verifySessionToken(token?: string): { valid: boolean; email?: string } {
   if (!token || !token.includes('.')) return { valid: false };
   const parts = token.split('.');
@@ -131,11 +179,12 @@ export function verifySessionToken(token?: string): { valid: boolean; email?: st
   }
 
   try {
-    const parsed = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as {
-      sub: string;
-      exp: number;
-    };
+    const parsed = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as SessionPayload;
     if (!parsed.sub || Date.now() > parsed.exp || parsed.sub !== getEffectiveAdminEmail()) {
+      return { valid: false };
+    }
+    const sessions = readRevokedSessions();
+    if (parsed.iat < sessions.validAfter || sessions.revoked[parsed.jti]) {
       return { valid: false };
     }
     return { valid: true, email: parsed.sub };

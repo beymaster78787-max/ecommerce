@@ -34,6 +34,7 @@ const nextConfig = {
               'camera=(), microphone=(), geolocation=(), payment=(self "https://checkout.razorpay.com" "https://api.razorpay.com")',
           },
           { key: 'X-DNS-Prefetch-Control', value: 'off' },
+          { key: 'Strict-Transport-Security', value: 'max-age=31536000' },
         ],
       },
       {
