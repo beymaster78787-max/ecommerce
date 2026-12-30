@@ -1,8 +1,14 @@
 import nodemailer from 'nodemailer';
 import { formatINR } from './format';
+import { readStoreSecrets, StoreSecrets } from './secrets';
 import { Order, StoreSettings } from './types';
 
-function getMailConfig() {
+type MailConfig = NonNullable<StoreSecrets['smtp']>;
+
+export function getMailConfig(): MailConfig | null {
+  // The account saved in the admin dashboard wins over the server's environment.
+  const saved = readStoreSecrets().secrets.smtp;
+  if (saved) return saved;
   const host = (process.env.SMTP_HOST || '').trim();
   const user = (process.env.SMTP_USER || '').trim();
   const pass = (process.env.SMTP_PASS || '').trim();
@@ -11,28 +17,58 @@ function getMailConfig() {
   return host && from ? { host, port, user, pass, from } : null;
 }
 
+async function deliver(
+  config: MailConfig,
+  settings: StoreSettings,
+  to: string,
+  subject: string,
+  text: string
+) {
+  const transport = nodemailer.createTransport({
+    host: config.host,
+    port: config.port,
+    secure: config.port === 465,
+    auth: config.user ? { user: config.user, pass: config.pass } : undefined,
+    connectionTimeout: 10_000,
+    socketTimeout: 15_000,
+  });
+  await transport.sendMail({
+    from: { name: settings.storeName, address: config.from },
+    replyTo: settings.supportEmail || undefined,
+    to: { name: '', address: to },
+    subject,
+    text,
+  });
+}
+
 /** Never throws: a mail problem must not affect an order that is already saved. */
 async function sendMail(settings: StoreSettings, to: string, subject: string, text: string) {
   const config = getMailConfig();
   if (!config || !to) return;
   try {
-    const transport = nodemailer.createTransport({
-      host: config.host,
-      port: config.port,
-      secure: config.port === 465,
-      auth: config.user ? { user: config.user, pass: config.pass } : undefined,
-      connectionTimeout: 10_000,
-      socketTimeout: 15_000,
-    });
-    await transport.sendMail({
-      from: { name: settings.storeName, address: config.from },
-      replyTo: settings.supportEmail || undefined,
-      to: { name: '', address: to },
-      subject,
-      text,
-    });
+    await deliver(config, settings, to, subject, text);
   } catch (err) {
     console.error('Email not sent:', err instanceof Error ? err.message : err);
+  }
+}
+
+/** Returns what went wrong, or null if the mail server accepted the message. */
+export async function sendTestEmail(
+  config: MailConfig,
+  settings: StoreSettings,
+  to: string
+): Promise<string | null> {
+  try {
+    await deliver(
+      config,
+      settings,
+      to,
+      `${settings.storeName}: test email`,
+      'Order emails are working. You can delete this message.'
+    );
+    return null;
+  } catch (err) {
+    return err instanceof Error ? err.message : 'Unknown error';
   }
 }
 

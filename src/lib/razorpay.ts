@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { readStoreSecrets } from './secrets';
 import { KalaDatabase, PaymentMode, SizeCode } from './types';
 
 export interface CartLineInput {
@@ -19,9 +20,15 @@ export interface ComputedOrderQuote {
 }
 
 export function getRazorpayConfig(settingsKeyId?: string) {
-  const keyId = (process.env.RAZORPAY_KEY_ID || settingsKeyId || '').trim();
-  const keySecret = (process.env.RAZORPAY_KEY_SECRET || '').trim();
-  const webhookSecret = (process.env.RAZORPAY_WEBHOOK_SECRET || '').trim();
+  // Keys saved in the admin dashboard win over the server's environment.
+  const saved = readStoreSecrets().secrets.razorpay;
+  const keyId = (saved?.keyId || process.env.RAZORPAY_KEY_ID || settingsKeyId || '').trim();
+  const keySecret = (saved?.keySecret || process.env.RAZORPAY_KEY_SECRET || '').trim();
+  const webhookSecret = (
+    saved?.webhookSecret ||
+    process.env.RAZORPAY_WEBHOOK_SECRET ||
+    ''
+  ).trim();
 
   return {
     keyId,
@@ -30,6 +37,24 @@ export function getRazorpayConfig(settingsKeyId?: string) {
     isConfigured: Boolean(keyId && keySecret),
     hasWebhookSecret: Boolean(webhookSecret),
   };
+}
+
+/** Asks Razorpay whether a key pair works. Returns what is wrong, or null if it is fine. */
+export async function checkRazorpayKeys(keyId: string, keySecret: string): Promise<string | null> {
+  try {
+    const res = await fetch('https://api.razorpay.com/v1/payments?count=1', {
+      headers: {
+        Authorization: `Basic ${Buffer.from(`${keyId}:${keySecret}`).toString('base64')}`,
+      },
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (res.ok) return null;
+    return res.status === 401
+      ? 'Razorpay did not accept this Key ID and Key Secret. Copy both again.'
+      : `Razorpay could not check these keys (error ${res.status}). Try again later.`;
+  } catch {
+    return 'Could not reach Razorpay to check these keys. Try again.';
+  }
 }
 
 export function computeServerOrderQuote(

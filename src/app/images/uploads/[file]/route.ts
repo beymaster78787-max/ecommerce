@@ -1,5 +1,6 @@
 import fs from 'fs/promises';
 import path from 'path';
+import { UPLOADS_DIR } from '@/lib/paths';
 
 const CONTENT_TYPES: Record<string, string> = {
   jpg: 'image/jpeg',
@@ -19,9 +20,7 @@ export async function GET(
   if (!match) return new Response('Not found', { status: 404 });
 
   try {
-    const image = await fs.readFile(
-      path.join(process.cwd(), 'public', 'images', 'uploads', file)
-    );
+    const image = await fs.readFile(path.join(UPLOADS_DIR, file));
     return new Response(new Uint8Array(image), {
       headers: {
         'Content-Type': CONTENT_TYPES[match[1]],

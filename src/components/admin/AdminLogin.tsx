@@ -13,6 +13,8 @@ export function AdminLogin({
 }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [needsCode, setNeedsCode] = useState(false);
+  const [code, setCode] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -24,10 +26,12 @@ export function AdminLogin({
       const res = await fetch('/api/admin/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, code: needsCode ? code : undefined }),
       });
       const data = await res.json();
-      if (!res.ok) {
+      if (data.needsCode && !needsCode) {
+        setNeedsCode(true);
+      } else if (!res.ok) {
         setError(data.error || 'Invalid credentials');
       } else {
         onSuccess();
@@ -82,6 +86,27 @@ export function AdminLogin({
               className="w-full rounded-[2px] border border-[#E5E0D8] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#1F1D1B] focus:border-[#8C4A32] focus:outline-none"
             />
           </div>
+
+          {needsCode && (
+            <div>
+              <label
+                htmlFor="admin-login-code"
+                className="block text-[11px] uppercase tracking-[0.14em] text-[#6A635B] mb-1.5"
+              >
+                Code From Your Phone
+              </label>
+              <input
+                id="admin-login-code"
+                required
+                autoFocus
+                autoComplete="one-time-code"
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                placeholder="6-digit code or a backup code"
+                className="w-full rounded-[2px] border border-[#E5E0D8] bg-[#FAF8F5] px-3.5 py-2.5 text-xs text-[#1F1D1B] focus:border-[#8C4A32] focus:outline-none"
+              />
+            </div>
+          )}
 
           {error && (
             <div className="border border-[#8C4A32] bg-[#8C4A32]/10 p-3 text-xs text-[#8C4A32]">

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import {
   ChevronLeft,
   ChevronRight,
+  CreditCard,
   ExternalLink,
   LayoutDashboard,
   LifeBuoy,
@@ -27,6 +28,7 @@ import { AdminProductsTab } from './AdminProductsTab';
 import { AdminStorefrontCmsTab } from './AdminStorefrontCmsTab';
 import { AdminCustomersTab } from './AdminCustomersTab';
 import { AdminProfileTab } from './AdminProfileTab';
+import { AdminIntegrationsTab } from './AdminIntegrationsTab';
 import { AdminBannerTab } from './AdminBannerTab';
 import { AdminHelpdeskTab } from './AdminHelpdeskTab';
 
@@ -39,7 +41,8 @@ type AdminTab =
   | 'customers'
   | 'helpdesk'
   | 'banner'
-  | 'profile';
+  | 'profile'
+  | 'integrations';
 
 export function AdminWorkspace({
   initialAuthenticated,
@@ -129,6 +132,7 @@ export function AdminWorkspace({
     { id: 'helpdesk', label: 'Helpdesk', icon: LifeBuoy, badge: openTicketsCount },
     { id: 'banner', label: 'Homepage Banner', icon: ImageIcon },
     { id: 'profile', label: 'Store Profile', icon: UserCog },
+    { id: 'integrations', label: 'Payments & Email', icon: CreditCard },
     { id: 'cms', label: 'Website & Settings', icon: Settings },
   ];
 
@@ -368,6 +372,8 @@ export function AdminWorkspace({
               onEmailChanged={setAdminEmail}
             />
           )}
+
+          {activeTab === 'integrations' && <AdminIntegrationsTab />}
 
           {activeTab === 'cms' && (
             <AdminStorefrontCmsTab db={db} onRefresh={refreshData} />

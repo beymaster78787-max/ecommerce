@@ -3,6 +3,7 @@ import fs from 'fs/promises';
 import path from 'path';
 import { NextResponse } from 'next/server';
 import { isAdminAuthenticated } from '@/lib/auth';
+import { UPLOADS_DIR } from '@/lib/paths';
 import {
   detectImageExtensionFromMagicBytes,
   verifySameOrigin,
@@ -46,9 +47,8 @@ export async function POST(request: Request) {
 
     const randomHex = crypto.randomBytes(8).toString('hex');
     const fileName = `kala-${Date.now()}-${randomHex}.${verifiedExt}`;
-    const uploadDir = path.join(process.cwd(), 'public', 'images', 'uploads');
-    await fs.mkdir(uploadDir, { recursive: true });
-    await fs.writeFile(path.join(uploadDir, fileName), buffer);
+    await fs.mkdir(UPLOADS_DIR, { recursive: true });
+    await fs.writeFile(path.join(UPLOADS_DIR, fileName), buffer);
 
     return NextResponse.json({
       ok: true,

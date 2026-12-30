@@ -1,5 +1,6 @@
 import fs from 'fs/promises';
 import path from 'path';
+import { DATA_DIR } from './paths';
 import { INITIAL_DATABASE } from './seed';
 import {
   computeServerOrderQuote,
@@ -26,7 +27,6 @@ import {
   StoreSettings,
 } from './types';
 
-const DATA_DIR = path.join(process.cwd(), 'data');
 const DB_PATH = path.join(DATA_DIR, 'kala-db.json');
 
 // One write queue per process, shared even if routes are bundled with separate copies of this file.

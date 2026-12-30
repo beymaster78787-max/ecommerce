@@ -1,0 +1,26 @@
+# Hosting setup for Render (https://render.com/docs/blueprint-spec).
+# The disk keeps orders and uploads. Without it they are erased on every deploy.
+services:
+  - type: web
+    runtime: node
+    name: kala-studio
+    region: singapore
+    numInstances: 1
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /privacy
+    disk:
+      name: store-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: '24'
+      - key: KALA_DATA_DIR
+        value: /var/data
+      - key: ADMIN_SESSION_SECRET
+        generateValue: true
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD_HASH
+        sync: false

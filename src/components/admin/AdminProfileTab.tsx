@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { Check, Save } from 'lucide-react';
 import { KalaDatabase, StoreSettings } from '@/lib/types';
+import { AdminTwoStep } from './AdminTwoStep';
 
 const inputCls =
   'w-full border border-[#E5E0D8] bg-[#FAF8F5] px-3 py-2 text-xs focus:border-[#8C4A32] focus:outline-none';
@@ -313,6 +314,23 @@ export function AdminProfileTab({
           {acctSaving ? 'Updating...' : 'Update Admin Login'}
         </button>
       </form>
+
+      <AdminTwoStep />
+
+      <div className="border border-[#E5E0D8] bg-[#FAF8F5] p-6 space-y-4">
+        <h3 className="font-editorial text-xl text-[#1F1D1B]">Backup</h3>
+        <p className="text-[#6A635B]">
+          Saves your orders, customers, dresses and settings as one file. It contains customer
+          details, so keep it private. Uploaded photos and payment keys are not included.
+        </p>
+        <a
+          href="/api/admin/backup"
+          download
+          className="inline-block bg-[#1F1D1B] px-5 py-2 uppercase tracking-[0.15em] text-[#FAF8F5] hover:bg-[#8C4A32]"
+        >
+          Download Backup
+        </a>
+      </div>
     </div>
   );
 }

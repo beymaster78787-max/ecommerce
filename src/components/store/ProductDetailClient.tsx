@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Check, ChevronDown, MapPin, Ruler, Truck } from 'lucide-react';
 import { Product, SizeCode, StoreSettings } from '@/lib/types';
@@ -90,6 +90,27 @@ export function ProductDetailClient({ product, settings }: ProductDetailClientPr
   const selectedSizeEntry = product.sizes.find((s) => s.size === selectedSize);
   const currentStock = selectedSizeEntry?.stock ?? 0;
   const isLowStock = currentStock > 0 && currentStock <= settings.lowStockThreshold;
+
+  // On phones the main button is far down the page, so a bar offers it until it is in view.
+  const mainButtonRef = useRef<HTMLButtonElement>(null);
+  const sizePickerRef = useRef<HTMLDivElement>(null);
+  const [showStickyBar, setShowStickyBar] = useState(false);
+
+  useEffect(() => {
+    const targets = [mainButtonRef.current, document.querySelector('footer')].filter(
+      (el): el is HTMLElement => el !== null
+    );
+    const visible = new Set<Element>();
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) visible.add(entry.target);
+        else visible.delete(entry.target);
+      }
+      setShowStickyBar(visible.size === 0);
+    });
+    targets.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, []);
 
   const handleSelectColor = (idx: number) => {
     setSelectedColorIdx(idx);
@@ -290,7 +311,7 @@ export function ProductDetailClient({ product, settings }: ProductDetailClientPr
             </div>
 
             {/* Size Selector (XS–XXL) + Size Guide Modal Trigger */}
-            <div className="mt-6">
+            <div ref={sizePickerRef} className="mt-6 scroll-mt-24">
               <div className="flex items-center justify-between">
                 <span className="text-xs uppercase tracking-[0.14em] text-[#1F1D1B]">
                   Select Size
@@ -360,6 +381,7 @@ export function ProductDetailClient({ product, settings }: ProductDetailClientPr
             {/* Primary Add to Bag CTA */}
             <div className="mt-6 space-y-2.5">
               <button
+                ref={mainButtonRef}
                 type="button"
                 disabled={currentStock <= 0}
                 onClick={handleAddToBag}
@@ -593,6 +615,29 @@ export function ProductDetailClient({ product, settings }: ProductDetailClientPr
           </div>
         </div>
       </div>
+
+      {showStickyBar && !allSoldOut && (
+        <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-4 border-t border-[#E5E0D8] bg-[#FAF8F5] px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden">
+          <span className="font-editorial text-xl text-[#1F1D1B]">
+            {formatINR(product.price, settings.currencySymbol)}
+          </span>
+          <button
+            type="button"
+            onClick={() =>
+              currentStock > 0
+                ? handleAddToBag()
+                : sizePickerRef.current?.scrollIntoView({ block: 'start' })
+            }
+            className="flex-1 rounded-[2px] bg-[#8C4A32] py-3.5 text-xs font-medium uppercase tracking-[0.18em] text-[#FAF8F5]"
+          >
+            {addedFeedback
+              ? 'Added to Bag'
+              : currentStock > 0
+                ? `Add Size ${selectedSize} to Bag`
+                : 'Select a Size'}
+          </button>
+        </div>
+      )}
 
       {/* Interactive Size & Fit Guide Drawer */}
       <SizeGuideModal

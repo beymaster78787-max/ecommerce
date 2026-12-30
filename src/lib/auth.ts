@@ -2,11 +2,12 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { cookies } from 'next/headers';
+import { DATA_DIR } from './paths';
 
 export const ADMIN_COOKIE_NAME = 'kala_admin_session';
 const SESSION_TTL_MS = 1000 * 60 * 60 * 12; // 12 hours
-const CREDS_PATH = path.join(process.cwd(), 'data', 'admin-credentials.json');
-const SESSIONS_PATH = path.join(process.cwd(), 'data', 'admin-sessions.json');
+const CREDS_PATH = path.join(DATA_DIR, 'admin-credentials.json');
+const SESSIONS_PATH = path.join(DATA_DIR, 'admin-sessions.json');
 
 function getSecret(): string {
   const secret = process.env.ADMIN_SESSION_SECRET;

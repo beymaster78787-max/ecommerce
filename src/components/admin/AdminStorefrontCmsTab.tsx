@@ -999,10 +999,7 @@ export function AdminStorefrontCmsTab({
                 Shipping Fees, Pincode Serviceability, COD & Razorpay Gateway
               </h3>
               <p className="mt-1 text-[#6A635B]">
-                For security, <code className="text-[#1F1D1B]">RAZORPAY_KEY_SECRET</code> and{' '}
-                <code className="text-[#1F1D1B]">RAZORPAY_WEBHOOK_SECRET</code> stay server-only in{' '}
-                <code className="text-[#1F1D1B]">.env.local</code>. Webhook URL:{' '}
-                <code className="text-[#1F1D1B]">/api/store/payment/webhook</code>
+                Razorpay keys are in the Payments &amp; Email tab.
               </p>
             </div>
           </div>
@@ -1125,26 +1122,6 @@ export function AdminStorefrontCmsTab({
                   })
                 }
                 placeholder="yourstore@upi"
-                className="w-full border border-[#E5E0D8] bg-[#FAF8F5] px-3 py-2 font-mono"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[11px] uppercase tracking-wider text-[#6A635B] mb-1">
-                Razorpay Public Key ID (or set RAZORPAY_KEY_ID in .env.local)
-              </label>
-              <input
-                type="text"
-                value={draft.shippingAndPayments.razorpayKeyIdPlaceholder}
-                onChange={(e) =>
-                  setDraft({
-                    ...draft,
-                    shippingAndPayments: {
-                      ...draft.shippingAndPayments,
-                      razorpayKeyIdPlaceholder: e.target.value,
-                    },
-                  })
-                }
                 className="w-full border border-[#E5E0D8] bg-[#FAF8F5] px-3 py-2 font-mono"
               />
             </div>
